@@ -1,0 +1,8 @@
+numpy
+scipy
+matplotlib
+opencv-python-headless
+scikit-image
+skan
+
+reportlab
