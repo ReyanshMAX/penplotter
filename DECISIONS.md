@@ -14,3 +14,8 @@
 | D10 | Template geometry | 4 black registration squares + printed boxes, light-grey guides | Free-form sheet; ArUco markers | Homography to page mm is simple and worked on all 4 photos; guides must drop out of the ink mask | 2026-12-23 | settled |
 | D11 | Pen up/down | Bed Z move (P1S bed moves in Z), pen mount needs spring compliance | Servo pen lift | No toolhead servo; keep stock hardware | 2026-12-15 | unverified on hardware |
 | D12 | Docs location | Specs live in this repo | Google Drive | Handoff to Claude Code needs files in the repo | 2026-12-23 | settled |
+| D13 | "+" glyph (was Q8) | Keep the owner's, re-extract `+` and `*` with spur threshold 0.7 mm | Procedural plus | His ink is a normal plus; the 1.1 mm threshold deleted its ~1.0 mm arms | 2026-12-24 | settled |
+| D14 | Letter spacing (was Q5) | Pair gaps measured on page 3/4 lines | Whole-word samples; one tuned gap | Works for any text | 2026-12-24 | settled |
+| D15 | Connected letters | Join lowercase pairs at his measured rate, with a generated connecting curve | No joins | Owner asked for joins; cutting real joined pairs out of the lines was not tried | 2026-12-24 | settled |
+| D16 | Line pitch (was Q12) | 9 mm | 8 mm; smaller letters | Fewer tails hitting the next line; see Q12 for the remaining 2% | 2026-12-24 | settled |
+| D17 | Letter heights (was Q13) | From page 3/4 lines | As written in the boxes; snap to baseline | Boxed "x" floats 1.2-1.4 mm, in his lines it sits on the line | 2026-12-24 | settled |

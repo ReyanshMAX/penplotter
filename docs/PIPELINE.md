@@ -38,9 +38,9 @@ class BoundsError(ValueError)
 - Header: `G90`, `M83`, `G28` (UNVERIFIED). Footer: `M400`, `M84`.
 
 ## Tests
-`tests/test_gcode.py`: replay stroke count and coordinates match the input (<2e-3 mm), Z stays within `z_down..z_up` and pen is up on travel, feeds within `v_min*0.8..v_travel`, `BoundsError` raised for out-of-range strokes, calibration and origin-marker jobs emit the expected marks. `demo.py` replays a full page (328/328 strokes with the glyph backend, seed 7).
+`tests/test_gcode.py`: replay stroke count and coordinates match the input (<2e-3 mm), Z stays within `z_down..z_up` and pen is up on travel, feeds within `v_min*0.8..v_travel`, `BoundsError` raised for out-of-range strokes, calibration and origin-marker jobs emit the expected marks. `demo.py` replays a full page (242/242 strokes with the glyph backend, seed 7).
 
-`tests/test_glyphbank.py`: backend switch, stroke ordering keeps the ink, y direction, x-height scaling, error cases, wrap width, no contact between glyphs on a line, and a full glyph-bank page through `replay()` with matching stroke count and endpoints. Contact between lines is only checked at 10 mm pitch; at the 8 mm default it can happen (Q12).
+`tests/test_glyphbank.py`: backend switch, stroke ordering keeps the ink, y direction, x-height scaling, error cases, wrap width, no contact between glyphs on a line, and a full glyph-bank page through `replay()` with matching stroke count and endpoints. Contact between lines is checked at 9.5 mm pitch; at the 9 mm default it can rarely happen (Q12).
 
 ## Non-goals
 No printer communication. No extrusion. No travel optimization across glyphs (glyph backend orders strokes within each glyph; neural order is as generated).

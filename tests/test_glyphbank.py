@@ -67,12 +67,14 @@ assert raises(lambda: PageWriter(Config()).field('5 @ 3', 20, 30))
 assert raises(lambda: PageWriter(Config()).field('this does not fit', 20, 30, max_width=10))
 w = PageWriter(Config(seed=2)); assert w.field('12/15/2026', 20, 30, max_width=60) <= 60
 
-# 6. page-4 paragraph: wraps inside the width; glyphs on one line never touch at the default pitch. Lines CAN touch at
-#    the default 8 mm (descender of g/y/p into the line below, OPEN_QUESTIONS Q12), so between-line contact is checked at 10 mm.
+# 6. page-4 paragraph: wraps inside the width; glyphs on one line never touch at the default
+#    pitch. Between lines a tail can still hit the next line at 9 mm (2 of 120 paragraphs, OPEN_QUESTIONS Q12), so that is
+#    checked at 9.5 mm. Joins are switched off here: they are contact on purpose.
 def para_gaps(seed, pitch):
     """(min distance between glyphs of one line, between glyphs of different lines); inf = more than 0.6 mm."""
     w = PageWriter(Config(seed=seed))
-    sizes, line_of, g0 = [], [], w.bank.glyph
+    sizes, g0, t0 = [], w.bank.glyph, w.bank.text
+    w.bank.text = lambda *a, **k: t0(*a, **k, join=False)
     def glyph(*a, **k):                       # record how many strokes each glyph has
         r = g0(*a, **k); sizes.append(len(r)); return r
     w.bank.glyph = glyph
@@ -82,7 +84,7 @@ def para_gaps(seed, pitch):
     w._place = place
     last = w.paragraph(PARA, 15, 40, 180, line_pitch=pitch)
     st = w.strokes()
-    assert last == 40 + (len(placed) - 1) * w.cfg.human.line_pitch_mm if pitch is None else last > 40
+    assert last == 40 + (len(placed) - 1) * (pitch or w.cfg.human.line_pitch_mm)
     assert len(placed) > 1 and sum(sizes) == len(st) == sum(placed)
     P0 = np.vstack(st)
     assert P0[:, 0].min() > 14 and P0[:, 0].max() < 196.5, (P0[:, 0].min(), P0[:, 0].max())
@@ -92,19 +94,28 @@ def para_gaps(seed, pitch):
     ln = np.repeat(np.repeat(np.arange(len(placed)), placed), n)
     P = np.vstack(pts)
     same = other = np.inf
-    for i, j in cKDTree(P).query_pairs(0.6):
-        d = float(np.linalg.norm(P[i] - P[j]))
-        if ln[i] != ln[j]:
-            other = min(other, d)
-        elif gl[i] != gl[j]:
-            same = min(same, d)
-    return same, other
+    i, j = cKDTree(P).query_pairs(0.6, output_type='ndarray').T
+    d = np.linalg.norm(P[i] - P[j], axis=1)
+    apart = ln[i] != ln[j]
+    return d[(gl[i] != gl[j]) & ~apart].min(initial=np.inf), d[apart].min(initial=np.inf)
 
-same = min(para_gaps(s, None)[0] for s in range(6))
-between = min(para_gaps(s, 10.0)[1] for s in range(6))
+same, between = min(para_gaps(s, None)[0] for s in range(6)), min(para_gaps(s, 9.5)[1] for s in range(6))
 assert same > 0.15 and between > 0.15, (same, between)
 
-# 7. whole glyph-bank page -> G-code -> replay: same strokes, same places
+# 7. joins: happen for pairs he joins, never outside lowercase, and only merge strokes (no ink lost or moved)
+b0 = GlyphBank(rng=np.random.default_rng(0))
+assert b0.join_rate('t', 'h') > 0.7 and b0.join_rate('1', '2') == 0 and b0.join_rate('T', 'h') == 0
+def fresh(seed):
+    b0.rng = np.random.default_rng(seed)
+    return b0
+n = lambda join, s: len(fresh(s).text('the' * 3, join=join)[0])
+assert sum(n(True, s) for s in range(10)) < sum(n(False, s) for s in range(10))
+for s in range(5):
+    a, wa, _ = fresh(s).text('12/15 = (6, 11)', join=True)
+    b, wb, _ = fresh(s).text('12/15 = (6, 11)', join=False)
+    assert wa == wb and len(a) == len(b)
+
+# 8. whole glyph-bank page -> G-code -> replay: same strokes, same places
 cfg = Config(seed=3)
 w = PageWriter(cfg)
 for i, t in enumerate(ITEMS):
@@ -121,4 +132,4 @@ for a, r in zip(st, rp):
     assert np.abs(back[0] - ref[0]).max() < 2e-3 and np.abs(back[-1] - ref[-1]).max() < 2e-3
 
 print(f'ok: {len(st)} strokes replayed, in-glyph travel {before:.0f} -> {after:.0f} mm, '
-      f'min glyph gap on a line {same:.2f} mm (inf = over 0.6)')
+      f'min unjoined glyph gap {same:.2f} mm, between lines {between:.2f} mm (inf = over 0.6)')

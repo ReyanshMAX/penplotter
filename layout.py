@@ -15,7 +15,7 @@ import re
 import numpy as np
 
 from config import Config
-from glyphbank import GAP_MM, SPACE_MM, GlyphBank
+from glyphbank import GlyphBank
 from humanize import baseline_warp, tremor
 from hwsynth import CHAR_TO_IDX, HandwritingModel
 from strokes import prepare_line_aligned
@@ -297,7 +297,7 @@ class PageWriter:
     def _bank_paragraph(self, text: str, x: float, y: float, width: float, pitch: float) -> float:
         """Each word is composed once, so the widths used for wrapping are the widths drawn."""
         h = self.cfg.human
-        sep = (GAP_MM + SPACE_MM) * h.x_height_mm / self.bank.stats['x_height']     # what bank.text puts between words
+        sep = self.bank.space_mm * h.x_height_mm / self.bank.stats['x_height']     # what bank.text puts between words
         lines: list[tuple[list[np.ndarray], float]] = []
         for word in text.split():
             st, w = self._bank_line(word, h.x_height_mm)

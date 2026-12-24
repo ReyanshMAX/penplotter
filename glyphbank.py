@@ -10,6 +10,7 @@ import json
 import os
 
 import numpy as np
+from scipy.spatial import cKDTree
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_BANK = os.path.join(HERE, 'extract', 'bank.json')
@@ -18,9 +19,12 @@ LOWER_X = 'acemnorsuvwxz'          # x-height letters
 CAPS = 'ABCDEFGHIJKLMNOPRSTUVWXYZ'
 DIGITS = '0123456789'
 
-# Native-size spacing between glyph bounding boxes. GUESSES, not measured (OPEN_QUESTIONS Q5).
-GAP_MM = 1.0
-SPACE_MM = 3.2
+DEFAULT_SPACING = os.path.join(HERE, 'extract', 'spacing.json')
+
+# Composition constants, mm at boxed-glyph size (multiplied by the same scale as the glyphs).
+CLEAR_MM = 0.45          # least ink-to-ink distance between neighbours that are not joined
+JOIN_MAX_MM = 4.0        # longest connecting stroke; a pair needing more stays unjoined
+MIN_OBS = 2              # characters seen fewer times than this in the line boxes keep their boxed height
 
 
 def _bbox(strokes):
@@ -29,7 +33,8 @@ def _bbox(strokes):
 
 
 class GlyphBank:
-    def __init__(self, path: str = DEFAULT_BANK, rng: np.random.Generator | None = None):
+    def __init__(self, path: str = DEFAULT_BANK, rng: np.random.Generator | None = None,
+                 spacing: str = DEFAULT_SPACING):
         raw = json.load(open(path))
         self.rng = rng or np.random.default_rng()
         self.g: dict[str, list[list[np.ndarray]]] = {}
@@ -42,7 +47,11 @@ class GlyphBank:
                 st = [s - np.array([lo[0], 0.0]) for s in st]       # left edge -> x=0, keep baseline y=0
                 self.g.setdefault(ch, []).append(st)
         self.lines = raw['lines']
-        self.stats = self._measure()
+        self.stats = self._measure()                                  # boxed sizes, before heights are corrected
+        sp = json.load(open(spacing))
+        self.space_mm = float(np.median(sp['space']))
+        self._fit_gaps(sp['gap'])
+        self._fix_heights(sp['height'])
 
     # ---- measurement -------------------------------------------------
     def _heights(self, chars, which='top'):
@@ -89,6 +98,56 @@ class GlyphBank:
         s['n_variants'] = {c: len(v) for c, v in self.g.items()}
         return s
 
+    # ---- spacing, joins, heights measured on the page 3/4 lines (extract/spacing.py) ----
+    def _fit_gaps(self, gap: dict[str, list]):
+        """Gap and join rate for any pair: his median for that pair, pulled toward (typical gap after the left
+        character + before the right one) when the pair was seen only a few times or never."""
+        obs = [(k[0], k[1], g, j) for k, v in gap.items() for g, j in v]
+        free = [o for o in obs if not (o[3] and o[0].islower() and o[1].islower())]
+        tied = [o for o in obs if o[3] and o[0].islower() and o[1].islower()]
+        self._gap = self._pair_model(free, [o[2] for o in free])         # joined pairs sit differently: fitted apart
+        self._gap_joined = self._pair_model(tied, [o[2] for o in tied])
+        low = [o for o in obs if o[0].islower() and o[1].islower()]     # only lowercase pairs are ever joined
+        self._join = self._pair_model(low, [float(o[3]) for o in low])
+
+    @staticmethod
+    def _pair_model(obs, y):
+        y = np.clip(y, *np.percentile(y, [2, 98]))
+        cols = {k: i for i, k in enumerate(sorted({('L', o[0]) for o in obs} | {('R', o[1]) for o in obs}))}
+        A = np.zeros((len(obs), len(cols)))
+        for i, o in enumerate(obs):
+            A[i, cols['L', o[0]]] = A[i, cols['R', o[1]]] = 1.0
+        mu = float(np.median(y))
+        w = np.linalg.solve(A.T @ A + 2.0 * np.eye(len(cols)), A.T @ (y - mu))
+        base = lambda a, b: mu + sum(w[cols[c]] for c in (('L', a), ('R', b)) if c in cols)
+        seen: dict[tuple[str, str], list[float]] = {}
+        for o, v in zip(obs, y):
+            seen.setdefault((o[0], o[1]), []).append(v)
+        rates = set(np.unique(y)) <= {0.0, 1.0}
+
+        def predict(a: str, b: str) -> float:
+            v = seen.get((a, b), [])
+            mid = 0.0 if not v else float(np.mean(v) if rates else np.median(v))
+            return (len(v) * mid + 1.0 * base(a, b)) / (len(v) + 1.0)
+        return predict
+
+    def _fix_heights(self, height: dict[str, list[float]]):
+        """Move every boxed variant to the height the character has in his lines."""
+        for ch, h in height.items():
+            if len(h) < MIN_OBS:
+                continue
+            for i, st in enumerate(self.g.get(ch, [])):
+                lo, hi = _bbox(st)
+                on_line = ch.isalnum() and ch.isascii() and ch not in 'gjpqy'          # same rule as extract/spacing.py
+                now = lo[1] if on_line else 0.5 * (lo[1] + hi[1])
+                self.g[ch][i] = [s + np.array([0.0, float(np.median(h)) - now]) for s in st]
+
+    def pair_gap(self, a: str, b: str, joined: bool = False) -> float:
+        return (self._gap_joined if joined else self._gap)(a, b)
+
+    def join_rate(self, a: str, b: str) -> float:
+        return float(np.clip(self._join(a, b), 0, 1)) if a.islower() and b.islower() else 0.0
+
     # ---- composition -------------------------------------------------
     def has(self, ch: str) -> bool:
         return ch in self.g
@@ -123,17 +182,59 @@ class GlyphBank:
             out.append(s[::-1] if rev else s)
         return out
 
+    @staticmethod
+    def _connect(prev: list[np.ndarray], cur: list[np.ndarray], k: float):
+        """Join two placed glyphs with one connecting curve. Returns (prev', merged stroke, cur') or None if the shapes
+        do not allow it: the left glyph must have a stroke end near its right edge."""
+        right = max(s[:, 0].max() for s in prev)
+        ends = [(s[-1, 0], i, False) for i, s in enumerate(prev) if len(s) > 3] + \
+               [(s[0, 0], i, True) for i, s in enumerate(prev) if len(s) > 3]
+        ends = [e for e in ends if e[0] > right - 0.6 * k]
+        if not ends:
+            return None
+        _, i, rev = max(ends)
+        a = prev[i][::-1] if rev else prev[i]
+        p = a[-1]
+        # enter at the nearest stroke end on the left part of the next glyph, else touch its nearest ink
+        lo, hi = _bbox(cur)
+        cand = [(float(np.linalg.norm(q - p)), j, r_) for j, s in enumerate(cur) if len(s) > 3
+                for r_, q in ((False, s[0]), (True, s[-1])) if q[0] < lo[0] + 0.35 * (hi[0] - lo[0])]
+        near = min(((float(np.linalg.norm(s - p, axis=1).min()), j) for j, s in enumerate(cur) if len(s) > 3), default=None)
+        if near is None:
+            return None
+        end = min(cand) if cand else None
+        if end is not None and end[0] <= near[0] + 1.0 * k:
+            d, j, r_ = end
+            b = cur[j][::-1] if r_ else cur[j]
+            q, tail = b[0], b[1:]
+            t1 = b[min(3, len(b) - 1)] - b[0]
+        else:
+            d, j = near
+            q, tail, t1 = cur[j][int(np.argmin(np.linalg.norm(cur[j] - p, axis=1)))], None, None
+        if d > JOIN_MAX_MM * k:
+            return None
+        unit = lambda v: v / max(float(np.linalg.norm(v)), 1e-9)
+        t0 = unit(a[-1] - a[-min(4, len(a))])
+        t1 = unit(t1) if t1 is not None else unit(q - p)
+        t = np.linspace(0, 1, max(3, int(np.ceil(d / (0.15 * k))) + 1))[1:, None]
+        curve = ((2*t**3 - 3*t**2 + 1) * p + (t**3 - 2*t**2 + t) * d * 0.7 * t0 + (3*t**2 - 2*t**3) * q + (t**3 - t**2) * d * 0.7 * t1)
+        merged = np.vstack([a, curve] + ([tail] if tail is not None else []))
+        return prev[:i] + prev[i + 1:], merged, (cur[:j] + cur[j + 1:] if tail is not None else cur)
+
     def text(self, text: str, x_height_mm: float | None = None, gap_mm: float | None = None, space_mm: float | None = None,
-             jitter: float = 0.35, missing: str = '?'):
-        """Compose a single line. Returns (strokes, width_mm, missing_chars); strokes are y-up, baseline y=0, x from 0."""
+             jitter: float = 0.35, missing: str = '?', join: bool = True):
+        """Compose a single line. Returns (strokes, width_mm, missing_chars); strokes are y-up, baseline y=0, x from 0.
+        gap_mm=None uses his measured pair gaps; a number forces one gap. join draws connecting strokes between lowercase
+        letters at the rate he joins that pair. Unjoined neighbours are pushed apart to at least CLEAR_MM."""
         k = 1.0 if x_height_mm is None else x_height_mm / self.stats['x_height']
-        gap = (gap_mm if gap_mm is not None else GAP_MM) * k
-        space = (space_mm if space_mm is not None else SPACE_MM) * k
-        x = 0.0
-        strokes, miss = [], []
+        space = (space_mm if space_mm is not None else self.space_mm) * k
+        done: list[np.ndarray] = []
+        prev: list[np.ndarray] = []          # strokes of the previous glyph (a joined run keeps its merged stroke here)
+        pc, edge, pending, miss = '', 0.0, 0.0, []
         for ch in text:
             if ch == ' ':
-                x += space
+                pending += space
+                pc = ''
                 continue
             if ch not in self.g:
                 miss.append(ch)
@@ -141,9 +242,35 @@ class GlyphBank:
                     continue
                 ch = missing
             gl = self.order_strokes(self.glyph(ch, x_height_mm, jitter))
-            lo, hi = _bbox(gl)
             dy = self.rng.normal(0, 0.12 * k * jitter)
-            for s in gl:
-                strokes.append(s + np.array([x - lo[0], dy]))
-            x += (hi[0] - lo[0]) + gap
-        return strokes, max(x - gap, 0.0), miss
+            lo = _bbox(gl)[0][0]
+            tree = cKDTree(np.vstack(prev)) if pc else None
+
+            def place(joined: bool):
+                g = 0.0 if not pc else (gap_mm if gap_mm is not None else self.pair_gap(pc, ch, joined)) * k
+                out = [s + np.array([edge + pending + g - lo, dy]) for s in gl]
+                pts = np.vstack(out)
+                for step in range(200 if pc else 0):
+                    if tree.query(pts + [0.1 * k * step, 0.0], distance_upper_bound=CLEAR_MM * k)[0].min() == np.inf:
+                        return [s + np.array([0.1 * k * step, 0.0]) for s in out]
+                return out
+
+            rate = self.join_rate(pc, ch) if pc else 0.0
+            con = None
+            if rate > 0 and self.rng.random() < rate and join:
+                tied = place(True)
+                con = self._connect(prev, tied, k)
+            gl = tied if con else place(False)
+            edge = max(edge, float(_bbox(gl)[1][0]))
+            if con:
+                done += con[0]
+                prev = [con[1]] + con[2]
+            else:
+                done += prev
+                prev = gl
+            pc, pending = ch, 0.0
+        done += prev
+        if done:                             # a descender tail can reach left of the first glyph's edge
+            x0 = _bbox(done)[0][0]
+            done = [s - np.array([x0, 0.0]) for s in done]
+        return done, max(edge, 0.0), miss

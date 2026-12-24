@@ -19,6 +19,10 @@ from skimage.morphology import skeletonize
 HERE = os.path.dirname(os.path.abspath(__file__))
 PX = 10.0
 SPUR_MM = 1.1
+SPUR_MM_BY_CHAR = {'+': 0.7, '*': 0.7}   # their real arms are ~1.0 mm; 1.1 deleted them (DECISIONS D13)
+BRIDGE_MM = 1.2        # two pen lines crossing at a shallow angle skeletonize to 2 junctions joined by a bridge up to this long
+# (char, rep) whose trace does not match the photo; left out of the bank, the other 2 samples are used.
+SKIP = {('i', 0): 'dot too faint, lost', ('F', 0): 'stray bar above', ('_', 0): 'stray dot', ('"', 1): 'only one tick'}
 MARGIN = {'single': (0.8, 0.8), 'item': (0.2, 0.8), 'line': (0.2, 0.8), 'paragraph': (0.0, 0.0)}   # (top, bottom) mm
 
 
@@ -50,7 +54,7 @@ def _resample(p: np.ndarray, step: float) -> np.ndarray:
     return np.stack([np.interp(t, s, p[:, 0]), np.interp(t, s, p[:, 1])], 1)
 
 
-def _trace_component(comp: np.ndarray) -> list[np.ndarray]:
+def _trace_component(comp: np.ndarray, spur_mm: float = SPUR_MM) -> list[np.ndarray]:
     """comp: bool crop of ONE connected ink component. Returns pen paths in (x=col, y=row) px."""
     sk = skeletonize(comp)
     if sk.sum() < 3:
@@ -65,7 +69,7 @@ def _trace_component(comp: np.ndarray) -> list[np.ndarray]:
         paths.append(dict(c=c, a=int(row['node-id-src']), b=int(row['node-id-dst']), t=int(row['branch-type']),
                           L=float(row['branch-distance'])))
     # prune short spurs hanging off junctions
-    keep = [p for p in paths if not (p['t'] == 1 and p['L'] < SPUR_MM * PX and len(paths) > 1)]
+    keep = [p for p in paths if not (p['t'] == 1 and p['L'] < spur_mm * PX and len(paths) > 1)]
     if not keep:
         keep = paths
     # join at nodes by straightest continuation
@@ -78,7 +82,31 @@ def _trace_component(comp: np.ndarray) -> list[np.ndarray]:
             nv = np.linalg.norm(v)
             ends.setdefault(node, []).append((i, side, v / nv if nv > 0 else v))
     link: dict[tuple[int, int], tuple[int, int]] = {}
+    # Crossing seen as junction-bridge-junction (the loop of g, y): send both lines over the bridge when continuing
+    # across it is straighter than turning back at each junction.
+    via: dict[tuple[int, int], tuple[int, int]] = {}      # branch end -> (bridge index, side it is entered from)
+    crossed: set[int] = set()                             # nodes already resolved
+    for bi, p in enumerate(keep):
+        a, b = p['a'], p['b']
+        if a == b or p['L'] > BRIDGE_MM * PX or len(ends[a]) != 3 or len(ends[b]) != 3 or crossed & {a, b}:
+            continue
+        ea = [e for e in ends[a] if e[0] != bi]
+        eb = [e for e in ends[b] if e[0] != bi]
+        if len(ea) != 2 or len(eb) != 2:
+            continue
+        dot = lambda u, v: float(u[2] @ v[2])
+        best = min(([(ea[0], eb[0]), (ea[1], eb[1])], [(ea[0], eb[1]), (ea[1], eb[0])]),
+                   key=lambda prs: sum(dot(u, v) for u, v in prs))
+        if max(dot(u, v) for u, v in best) > -0.35 or sum(dot(u, v) for u, v in best) > dot(*ea) + dot(*eb):
+            continue
+        for u, v in best:
+            link[u[:2]], link[v[:2]] = v[:2], u[:2]
+            via[u[:2]], via[v[:2]] = (bi, 0), (bi, 1)
+        crossed |= {a, b}
+    bridges = {bi for bi, _ in via.values()}
     for node, lst in ends.items():
+        if node in crossed:
+            continue
         cand = []
         for x in range(len(lst)):
             for y in range(x + 1, len(lst)):
@@ -93,7 +121,7 @@ def _trace_component(comp: np.ndarray) -> list[np.ndarray]:
             used.update((x, y))
             link[(lst[x][0], lst[x][1])] = (lst[y][0], lst[y][1])
             link[(lst[y][0], lst[y][1])] = (lst[x][0], lst[x][1])
-    seen, strokes = set(), []
+    seen, strokes = set(bridges), []
 
     def walk(i, side):
         pts = []
@@ -105,6 +133,9 @@ def _trace_component(comp: np.ndarray) -> list[np.ndarray]:
             nxt = link.get((i, 1 - side))
             if nxt is None or nxt[0] in seen:
                 break
+            if (i, 1 - side) in via:
+                bi, bs = via[(i, 1 - side)]
+                pts.append((keep[bi]['c'] if bs == 0 else keep[bi]['c'][::-1])[1:])
             i, side = nxt[0], nxt[1]
         return np.vstack(pts)
 
@@ -113,7 +144,7 @@ def _trace_component(comp: np.ndarray) -> list[np.ndarray]:
             continue
         for side in (0, 1):
             if (i, side) not in link:
-                strokes.append(walk(i, 1 - side))
+                strokes.append(walk(i, side))         # enter at the free end
                 break
     for i in range(len(keep)):                 # remaining closed loops
         if i not in seen:
@@ -121,7 +152,7 @@ def _trace_component(comp: np.ndarray) -> list[np.ndarray]:
     return strokes
 
 
-def trace_mask(mask: np.ndarray) -> list[np.ndarray]:
+def trace_mask(mask: np.ndarray, spur_mm: float = SPUR_MM) -> list[np.ndarray]:
     """Whole-box mask -> list of pen paths in crop px (x, y). Small blobs become single-point dots."""
     m8 = mask.astype(np.uint8)
     n, lab, st, cen = cv2.connectedComponentsWithStats(m8, 8)
@@ -135,7 +166,7 @@ def trace_mask(mask: np.ndarray) -> list[np.ndarray]:
             continue
         comp = (lab[y:y + h, x:x + w] == i)
         comp = np.pad(comp, 2)
-        for p in _trace_component(comp):
+        for p in _trace_component(comp, spur_mm):
             out.append(p - 2 + np.array([x, y]))
     return out
 
@@ -149,7 +180,8 @@ def process_box(rect_img: np.ndarray, mask_full: np.ndarray, b: dict) -> dict:
     if b['kind'] == 'paragraph':
         y1 = int(round((b['y'] + b['h']) * PX))
     crop = mask_full[y0:y1, x0:x1]
-    paths = trace_mask(crop)
+    spur = SPUR_MM_BY_CHAR.get(b['target'], SPUR_MM) if b['kind'] == 'single' else SPUR_MM
+    paths = trace_mask(crop, spur)
     ref_y = b.get('baseline_y', None)
     out = []
     for p in paths:
@@ -179,6 +211,8 @@ def main():
         rec = dict(page=b['page'], target=b['target'], rep=b['rep'], kind=b['kind'], box=[b['x'], b['y'], b['w'], b['h']],
                    baselines=b.get('baselines') or [b['baseline_y']],
                    strokes=[s.round(3).tolist() for s in r['strokes']])
+        if (b['target'], b['rep']) in SKIP and b['kind'] == 'single':
+            continue
         if b['kind'] == 'single':
             bank_g.setdefault(b['target'], []).append(rec)
         else:

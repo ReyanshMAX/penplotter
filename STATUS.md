@@ -13,11 +13,13 @@ Update this file at the end of every meaningful unit of work.
 - [x] Repo created and populated.
 - [x] Phase 2, unblocked parts: `Human.backend` switch (default `glyphbank`), per-glyph stroke ordering, y flip, scaling to `x_height_mm`, field + paragraph wrap. `tests/test_glyphbank.py` passes; neural output is bit-identical to before for a fixed seed. Previews: `python3 -I preview_glyphbank.py` -> `out/glyphbank_{page4,symbols,paragraph}.png`.
 
+- [x] Extraction fixes: strokes now continue through junctions (chains were walked from the wrong end; 605 -> 465 strokes in the bank) and through the loop crossing of g/y; "+" and "*" keep all arms; 4 bad samples dropped (`SKIP` in extract.py).
+- [x] `extract/spacing.py` -> `spacing.json`: his real pair gaps, word space, letter heights and join rates from pages 3/4 (695 of 766 characters aligned). `GlyphBank.text` uses all four and draws connecting strokes.
+
 ## Current
 - [ ] BUILD.md phase 2, remaining. Not accepted yet:
-  - "+" is wrong in 2 of 3 variants (Q8). Digits: waiting for the owner's eye check.
-  - spacing and connected letters (Q5), floating glyphs (Q13), bad traces listed in docs/HANDWRITING.md
-  - paragraph lines can touch at the default 8 mm pitch (Q12); missing-character policy (Q11)
+  - owner's eye check of `out/glyphbank_*.png`
+  - lines can still touch at the chosen 9 mm pitch: 2 of 120 paragraph renders, 0 at 9.5 (Q12); missing-character policy (Q11)
 
 ## Next
 1. Phase 2 (BUILD.md). 2. Phase 3 humanize tuned to measured stats. 3. Phase 4 printer bring-up (owner must run; see docs/HARDWARE.md). 4. Phases 5-6 deferred.
@@ -26,13 +28,12 @@ Update this file at the end of every meaningful unit of work.
 x-height 3.51, cap 6.20, digit 5.38, ascender 5.11, descender -3.12, slant about -3 deg (near upright). Measured by `GlyphBank.stats` from isolated boxes.
 
 ## Known problems
-- Glyph bank is isolated characters: no real letter connections, flat inter-glyph gap (1.0 mm, space 3.2 mm, both guesses).
-- Traced "+" is missing an arm in 2 of 3 variants: extractor spur pruning, not the owner's writing. Not fixed (Q8).
+- Connecting strokes are generated curves between his letters. Which pairs join, and how often, is measured; the shape of the join is not his ink. Pairs he never wrote use an estimate from the two letters.
+- Some rare joins hurt legibility (an o-n join can read "ane").
 - Stroke order/direction is chosen for short travel within a glyph, not the owner's real order.
 - Skeleton junction merging can add small spurs/double lines (seen in R, k).
-- Variable `x` is small relative to digits in rendered lines.
 - Neural backend: digits unreliable (2026 -> 20260). OCR gate unusable (PP-OCR 0.3-0.6 on clean cursive).
-- `config.Human.x_height_mm=3.0` is a neural-era value; the glyph backend scales to it, so output is 85% of his real size (3.5).
+- `config.Human.x_height_mm=3.0` is a neural-era value; the glyph backend scales to it, 85% of his boxed letters (3.5). But he writes ~0.7x smaller in lines than in the boxes, so real x-height in lines is about 2.5 mm and 3.0 is larger than that. Phase 3.
 
 ## UNVERIFIED hardware (never run on the P1S)
 Homing with pen (G28), raw G-code submission path, Z direction/contact height, paper origin + y_sign, M204 behavior, real print time. Details: docs/HARDWARE.md.
