@@ -19,7 +19,7 @@ Update this file at the end of every meaningful unit of work.
 ## Current
 - [ ] BUILD.md phase 2, remaining. Not accepted yet:
   - owner's eye check of `out/glyphbank_*.png`
-  - lines can still touch at the chosen 9 mm pitch: 2 of 120 paragraph renders, 0 at 9.5 (Q12); missing-character policy (Q11)
+  - missing-character policy (Q11)
 
 ## Next
 1. Phase 2 (BUILD.md). 2. Phase 3 humanize tuned to measured stats. 3. Phase 4 printer bring-up (owner must run; see docs/HARDWARE.md). 4. Phases 5-6 deferred.

@@ -46,7 +46,7 @@ class Writing:
 class Human:
     backend: str = 'glyphbank'     # 'glyphbank' (owner's handwriting, extract/bank.json) | 'neural' (hwsynth)
     x_height_mm: float = 3.0
-    line_pitch_mm: float = 9.0
+    line_pitch_mm: float = 9.5
     tremor_mm: float = 0.05        # smooth positional noise amplitude
     baseline_drift_mm: float = 0.25
     drift_wavelength_mm: float = 140.0

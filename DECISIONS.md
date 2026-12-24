@@ -17,5 +17,5 @@
 | D13 | "+" glyph (was Q8) | Keep the owner's, re-extract `+` and `*` with spur threshold 0.7 mm | Procedural plus | His ink is a normal plus; the 1.1 mm threshold deleted its ~1.0 mm arms | 2026-12-24 | settled |
 | D14 | Letter spacing (was Q5) | Pair gaps measured on page 3/4 lines | Whole-word samples; one tuned gap | Works for any text | 2026-12-24 | settled |
 | D15 | Connected letters | Join lowercase pairs at his measured rate, with a generated connecting curve | No joins | Owner asked for joins; cutting real joined pairs out of the lines was not tried | 2026-12-24 | settled |
-| D16 | Line pitch (was Q12) | 9 mm | 8 mm; smaller letters | Fewer tails hitting the next line; see Q12 for the remaining 2% | 2026-12-24 | settled |
+| D16 | Line pitch (was Q12) | 9.5 mm | 8 mm; 9 mm; smaller letters | Tails touched the next line in 24 of 120 paragraph renders at 8 mm, 2 at 9, 0 at 9.5 | 2026-12-24 | settled |
 | D17 | Letter heights (was Q13) | From page 3/4 lines | As written in the boxes; snap to baseline | Boxed "x" floats 1.2-1.4 mm, in his lines it sits on the line | 2026-12-24 | settled |

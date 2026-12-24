@@ -36,7 +36,7 @@ Characters in bank: 88 (a-z, A-Z, 0-9, and `! " % ' ( ) * + , - . / : ; < = > ? 
 - `GAP`/`JOIN` constants above are choices, not measurements.
 
 ## Known gaps (see STATUS.md)
-Stroke order minimises travel per glyph; it is not his real order. Small junction kinks remain. Open: Q11, Q12.
+Stroke order minimises travel per glyph; it is not his real order. Small junction kinks remain. Open: Q11.
 
 ## Non-goals
 Training a new neural model on the owner's data. Pressure/width modelling (pen draws constant line).

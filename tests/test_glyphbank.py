@@ -67,10 +67,9 @@ assert raises(lambda: PageWriter(Config()).field('5 @ 3', 20, 30))
 assert raises(lambda: PageWriter(Config()).field('this does not fit', 20, 30, max_width=10))
 w = PageWriter(Config(seed=2)); assert w.field('12/15/2026', 20, 30, max_width=60) <= 60
 
-# 6. page-4 paragraph: wraps inside the width; glyphs on one line never touch at the default
-#    pitch. Between lines a tail can still hit the next line at 9 mm (2 of 120 paragraphs, OPEN_QUESTIONS Q12), so that is
-#    checked at 9.5 mm. Joins are switched off here: they are contact on purpose.
-def para_gaps(seed, pitch):
+# 6. page-4 paragraph: wraps inside the width; glyphs on one line never touch, and
+#    neither do lines, at the default pitch. Joins are switched off here: they are contact on purpose.
+def para_gaps(seed):
     """(min distance between glyphs of one line, between glyphs of different lines); inf = more than 0.6 mm."""
     w = PageWriter(Config(seed=seed))
     sizes, g0, t0 = [], w.bank.glyph, w.bank.text
@@ -82,9 +81,9 @@ def para_gaps(seed, pitch):
     def place(*a, **k):                       # one call per line
         r = p0(*a, **k); placed.append(len(r)); return r
     w._place = place
-    last = w.paragraph(PARA, 15, 40, 180, line_pitch=pitch)
+    last = w.paragraph(PARA, 15, 40, 180)
     st = w.strokes()
-    assert last == 40 + (len(placed) - 1) * (pitch or w.cfg.human.line_pitch_mm)
+    assert last == 40 + (len(placed) - 1) * w.cfg.human.line_pitch_mm
     assert len(placed) > 1 and sum(sizes) == len(st) == sum(placed)
     P0 = np.vstack(st)
     assert P0[:, 0].min() > 14 and P0[:, 0].max() < 196.5, (P0[:, 0].min(), P0[:, 0].max())
@@ -99,7 +98,7 @@ def para_gaps(seed, pitch):
     apart = ln[i] != ln[j]
     return d[(gl[i] != gl[j]) & ~apart].min(initial=np.inf), d[apart].min(initial=np.inf)
 
-same, between = min(para_gaps(s, None)[0] for s in range(6)), min(para_gaps(s, 9.5)[1] for s in range(6))
+same, between = np.min([para_gaps(s) for s in range(6)], axis=0)
 assert same > 0.15 and between > 0.15, (same, between)
 
 # 7. joins: happen for pairs he joins, never outside lowercase, and only merge strokes (no ink lost or moved)

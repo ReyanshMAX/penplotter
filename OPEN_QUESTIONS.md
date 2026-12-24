@@ -13,4 +13,3 @@ Ask the owner; never pick a default silently. When answered: move to DECISIONS.m
 | Q9 | Can the owner allow huggingface.co in claude.ai Settings > Capabilities, or run text2ink locally? | optional neural upgrade (D4) | Allow host; local run; skip |
 | Q10 | Pen type and line weight (affects `seg_mm`, jitter amplitude, and how his photo-derived stroke width compares) | Phase 3 | Owner states pen |
 | Q11 | Glyph backend: what to do with characters not in the bank (`& @ # $ { } \| ~ °`), and should `√` / `π` map to the `sqrt` / `pi` glyphs? Now: raises `ValueError` | Phase 2/5 | Keep the error; draw `?`; procedural glyphs; owner writes more samples |
-| Q12 | Owner chose 9 mm line pitch (D16) on a 20-render test with no touches. After letter heights were corrected, 2 of 120 paragraphs touch at 9 mm, 0 at 9.5. Go to 9.5? | Phase 2 acceptance (no overlaps) | 9.5; keep 9 and accept ~2% |
