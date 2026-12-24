@@ -5,8 +5,12 @@ No printer has been connected yet: everything below is verified in simulation on
 
 ## Run
 
-    python3 -I demo.py                 # writes out/demo.gcode and out/demo_replay.png (~40 s, CPU)
+    python3 -I demo.py                 # writes out/demo.gcode and out/demo_replay.png
     python3 -I tests/test_gcode.py     # G-code safety/replay checks
+    python3 -I tests/test_glyphbank.py # own-handwriting backend checks
+    python3 -I preview_glyphbank.py    # out/glyphbank_*.png for checking by eye
+
+`config.Human.backend`: `'glyphbank'` (own handwriting, default) or `'neural'` (demo takes ~40 s on CPU).
 
 Deps: numpy, scipy, matplotlib, opencv-python-headless. No TensorFlow at runtime (weights are in weights/hw.npz).
 

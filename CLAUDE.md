@@ -21,7 +21,7 @@ State: everything is verified in simulation only. No printer has run any of this
 
 ## Repo
 ```
-config.py  gcode.py  layout.py  humanize.py  strokes.py  hwsynth.py  glyphbank.py  quality.py  preview.py  demo.py
+config.py  gcode.py  layout.py  humanize.py  strokes.py  hwsynth.py  glyphbank.py  quality.py  preview.py  preview_glyphbank.py  demo.py
 weights/hw.npz  styles/*.npy          # Graves net weights + priming styles (numpy only, no TF at runtime)
 template/   make_template.py -> handwriting_template.pdf + layout.json (4 pages, 297 boxes)
 extract/    photos/p1..p4.jpg (originals), rectify.py, extract.py -> bank.json
@@ -32,7 +32,9 @@ tests/test_gcode.py   out/ (demo outputs)
 ```
 pip install --break-system-packages -r requirements.txt
 python3 -I tests/test_gcode.py                      # must print "ok: ..."
-python3 -I demo.py                                  # ~40 s CPU; writes out/demo.gcode, out/demo_replay.png
+python3 -I tests/test_glyphbank.py                  # must print "ok: ..."
+python3 -I preview_glyphbank.py                     # out/glyphbank_*.png, judged by eye
+python3 -I demo.py                                  # writes out/demo.gcode, out/demo_replay.png
 cd extract && python3 -I rectify.py && python3 -I extract.py   # photos -> bank.json
 ```
 `python3 -I` ignores cwd: in ad-hoc snippets add the repo root with `sys.path.insert(0, ...)`.

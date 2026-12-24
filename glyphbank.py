@@ -2,7 +2,7 @@
 
 bank.json (from extract/extract.py): glyphs[char] -> variants, each with strokes in mm
 (x from box left, y ABOVE baseline). This module normalises them, measures style stats, and
-composes text into page-space strokes (mm, origin top-left, y down) like strokes.prepare_line.
+composes single lines (mm, baseline y=0, y UP). layout.PageWriter flips y and places them on the page.
 """
 from __future__ import annotations
 
@@ -17,6 +17,10 @@ DEFAULT_BANK = os.path.join(HERE, 'extract', 'bank.json')
 LOWER_X = 'acemnorsuvwxz'          # x-height letters
 CAPS = 'ABCDEFGHIJKLMNOPRSTUVWXYZ'
 DIGITS = '0123456789'
+
+# Native-size spacing between glyph bounding boxes. GUESSES, not measured (OPEN_QUESTIONS Q5).
+GAP_MM = 1.0
+SPACE_MM = 3.2
 
 
 def _bbox(strokes):
@@ -102,12 +106,29 @@ class GlyphBank:
             out = [s @ R.T for s in out]
         return out
 
+    def order_strokes(self, strokes: list[np.ndarray]) -> list[np.ndarray]:
+        """Drawing order for ONE glyph: start at the leftmost stroke end, then always go to the nearest remaining
+        stroke end, reversing a stroke if its far end is closer. Shortens pen-up travel; it is not the order the
+        owner writes in (the skeleton does not record that). text() calls it per glyph, so a line runs left to right."""
+        left = list(strokes)
+        out: list[np.ndarray] = []
+        while left:
+            ends = [(i, rev, s[-1] if rev else s[0]) for i, s in enumerate(left) for rev in (False, True)]
+            if out:
+                pos = out[-1][-1]
+                i, rev, _ = min(ends, key=lambda e: float(np.linalg.norm(e[2] - pos)))
+            else:
+                i, rev, _ = min(ends, key=lambda e: float(e[2][0]))
+            s = left.pop(i)
+            out.append(s[::-1] if rev else s)
+        return out
+
     def text(self, text: str, x_height_mm: float | None = None, gap_mm: float | None = None, space_mm: float | None = None,
              jitter: float = 0.35, missing: str = '?'):
         """Compose a single line. Returns (strokes, width_mm, missing_chars); strokes are y-up, baseline y=0, x from 0."""
         k = 1.0 if x_height_mm is None else x_height_mm / self.stats['x_height']
-        gap = (gap_mm if gap_mm is not None else 1.0) * k
-        space = (space_mm if space_mm is not None else 3.2) * k
+        gap = (gap_mm if gap_mm is not None else GAP_MM) * k
+        space = (space_mm if space_mm is not None else SPACE_MM) * k
         x = 0.0
         strokes, miss = [], []
         for ch in text:
@@ -119,7 +140,7 @@ class GlyphBank:
                 if missing not in self.g:
                     continue
                 ch = missing
-            gl = self.glyph(ch, x_height_mm, jitter)
+            gl = self.order_strokes(self.glyph(ch, x_height_mm, jitter))
             lo, hi = _bbox(gl)
             dy = self.rng.normal(0, 0.12 * k * jitter)
             for s in gl:

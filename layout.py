@@ -1,5 +1,7 @@
 """Text -> page-space strokes. Handles unsupported characters, wrapping, and field placement.
 
+Backend is cfg.human.backend: 'glyphbank' (owner's handwriting) or 'neural' (hwsynth).
+
 Public API:
     w = PageWriter(cfg)
     w.paragraph(text, x, y_baseline, width)           # wrapped paragraph
@@ -13,6 +15,7 @@ import re
 import numpy as np
 
 from config import Config
+from glyphbank import GAP_MM, SPACE_MM, GlyphBank
 from humanize import baseline_warp, tremor
 from hwsynth import CHAR_TO_IDX, HandwritingModel
 from strokes import prepare_line_aligned
@@ -41,6 +44,10 @@ def sanitize(text: str) -> str:
         ch = _ALIASES.get(ch, ch)
         out.append(ch)
     return ''.join(out)
+
+
+# Glyph backend: only same-character typography. None of _ALIASES' lookalike swaps (Q->O, [->( ...): the bank has those.
+_BANK_ALIASES = {'−': '-', '–': '-', '—': '-', '’': "'", '‘': "'", '“': '"', '”': '"', '\t': ' ', '\u00a0': ' '}
 
 
 def _supported(ch: str) -> bool:
@@ -90,7 +97,11 @@ class PageWriter:
     def __init__(self, cfg: Config, model: HandwritingModel | None = None):
         self.cfg = cfg
         self.rng = np.random.default_rng(cfg.seed)
-        self.model = model or HandwritingModel(rng=self.rng)
+        backend = cfg.human.backend
+        if backend not in ('glyphbank', 'neural'):
+            raise ValueError(f"Human.backend must be 'glyphbank' or 'neural', got {backend!r}")
+        self.bank = GlyphBank(rng=self.rng) if backend == 'glyphbank' else None
+        self.model = (model or HandwritingModel(rng=self.rng)) if backend == 'neural' else None
         self._out: list[np.ndarray] = []
         self.last_nll: list[float] = []
         self._char_w: float | None = None   # mm per char at current x-height, learned from samples
@@ -114,7 +125,21 @@ class PageWriter:
             return 1.0
         return sum(cnt[i] >= min_pts for i in vis) / len(vis)
 
+    def _bank_line(self, text: str, x_h: float) -> tuple[list[np.ndarray], float]:
+        """One line from the glyph bank at baseline y=0 (y up), x from 0, scaled to x-height x_h."""
+        text = ''.join(_BANK_ALIASES.get(c, c) for c in text)
+        bad = sorted({c for c in text if c != ' ' and not self.bank.has(c)})
+        if bad:
+            raise ValueError(f'characters not in the glyph bank: {bad} in {text!r}')
+        st, w, _ = self.bank.text(text, x_height_mm=x_h)
+        return st, w
+
     def _line(self, text: str, x_h: float) -> tuple[list[np.ndarray], float]:
+        if self.bank is not None:
+            return self._bank_line(text, x_h)
+        return self._neural_line(text, x_h)
+
+    def _neural_line(self, text: str, x_h: float) -> tuple[list[np.ndarray], float]:
         """One line at baseline y=0 (y up), x from 0. The line is cut into <= CHUNK chars at real spaces; each
         chunk is sampled on its own (the model drifts on long strings) and chunks are joined with a word gap."""
         mt, marks = _plan(text)
@@ -243,9 +268,12 @@ class PageWriter:
         return w
 
     def paragraph(self, text: str, x: float, y: float, width: float, line_pitch: float | None = None) -> float:
-        """Greedy-wrap by estimated char width, render each line. Returns baseline y of the last line."""
+        """Greedy-wrap, render each line. Returns baseline y of the last line.
+        Glyph backend wraps on real word widths; neural on an estimated char width."""
         h = self.cfg.human
         pitch = line_pitch or h.line_pitch_mm
+        if self.bank is not None:
+            return self._bank_paragraph(text, x, y, width, pitch)
         cw = self._char_w or 0.9 * h.x_height_mm
         words = text.split()
         lines, cur = [], ''
@@ -265,6 +293,25 @@ class PageWriter:
                 self._char_w = used / len(ln) * 0.97 if self._char_w is None else 0.7 * self._char_w + 0.3 * used / len(ln)
             yy += pitch
         return yy - pitch
+
+    def _bank_paragraph(self, text: str, x: float, y: float, width: float, pitch: float) -> float:
+        """Each word is composed once, so the widths used for wrapping are the widths drawn."""
+        h = self.cfg.human
+        sep = (GAP_MM + SPACE_MM) * h.x_height_mm / self.bank.stats['x_height']     # what bank.text puts between words
+        lines: list[tuple[list[np.ndarray], float]] = []
+        for word in text.split():
+            st, w = self._bank_line(word, h.x_height_mm)
+            if w * 0.8 > width:
+                raise ValueError(f'word too wide for paragraph ({w:.0f} mm > {width:.0f} mm): {word!r}')
+            if lines and lines[-1][1] + sep + w <= width:
+                cur, cw = lines[-1]
+                lines[-1] = (cur + [s + np.array([cw + sep, 0.0]) for s in st], cw + sep + w)
+            else:
+                lines.append((st, w))
+        for i, (st, w) in enumerate(lines):
+            sc = min(1.0 + self.rng.normal(0, h.scale_jitter), width / w if w > 0 else 1.0)
+            self._out += self._place(st, x, y + i * pitch, scale=sc)
+        return y + (len(lines) - 1) * pitch
 
     def strokes(self) -> list[np.ndarray]:
         return list(self._out)

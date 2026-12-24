@@ -44,6 +44,7 @@ class Writing:
 
 @dataclass
 class Human:
+    backend: str = 'glyphbank'     # 'glyphbank' (owner's handwriting, extract/bank.json) | 'neural' (hwsynth)
     x_height_mm: float = 3.0
     line_pitch_mm: float = 8.0
     tremor_mm: float = 0.05        # smooth positional noise amplitude
@@ -52,6 +53,7 @@ class Human:
     scale_jitter: float = 0.03     # per-line size variation (fraction)
     slant_jitter_deg: float = 1.5
     pressure_mm: float = 0.0       # Z modulation during strokes; 0 until pen mount has spring travel
+    # neural backend only:
     bias: float = 1.0              # model sampling bias: higher = neater
     style: int = 12                # priming style id (0-12)
     nll_accept: float = -4.62      # stop resampling a chunk once its mean NLL is this good (more negative = stricter)
