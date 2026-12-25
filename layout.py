@@ -300,13 +300,14 @@ class PageWriter:
     def _bank_paragraph(self, text: str, x: float, y: float, width: float, pitch: float) -> float:
         """Each word is composed once, so the widths used for wrapping are the widths drawn."""
         h = self.cfg.human
-        sep = self.bank.space_mm * h.x_height_mm / self.bank.stats['x_height']     # what bank.text puts between words
+        k = h.x_height_mm / self.bank.stats['x_height']
         lines: list[tuple[list[np.ndarray], float]] = []
         words: list[list[str]] = []
         for word in text.split():
             st, w = self._bank_line(word, h.x_height_mm)
             if w * 0.8 > width:
                 raise ValueError(f'word too wide for paragraph ({w:.0f} mm > {width:.0f} mm): {word!r}')
+            sep = self.bank.space() * k                       # varies per word, as in bank.text
             if lines and lines[-1][1] + sep + w <= width:
                 cur, cw = lines[-1]
                 words[-1].append(word)

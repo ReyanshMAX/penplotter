@@ -19,6 +19,8 @@ Update this file at the end of every meaningful unit of work.
 - [x] Two notebook pages (40 lines, college ruled) added: `extract/lined.py` straightens the page, removes the ruling, traces the ink. Ruling measured 7.14 mm, so the scale is right. 2168 of 2395 characters aligned across all lines.
 - [x] Pieces cut from his lines (`runs.json`), picked by eye by Claude (`runs_ok.json`): 124 joined pieces ("the", "and", "er") and 150 extra single letters. `GlyphBank.text` uses real joined pieces first. Paragraph lines that touch are redrawn: 0 of 120 test paragraphs touch.
 
+- [x] Word spacing varies: every space is drawn from his 393 measured ones.
+
 ## Current
 - [ ] BUILD.md phase 2, remaining. Not accepted yet:
   - owner's eye check of `out/glyphbank_*.png`

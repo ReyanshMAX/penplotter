@@ -52,7 +52,8 @@ class GlyphBank:
         self.lines = raw['lines']
         self.stats = self._measure()                                  # boxed sizes, before heights are corrected
         sp = json.load(open(spacing))
-        self.space_mm = float(np.median(sp['space']))
+        s = np.array(sp['space'])                                      # middle 96%: the extremes are misaligned words
+        self.spaces = np.maximum(s[(s >= np.percentile(s, 2)) & (s <= np.percentile(s, 98))], CLEAR_MM)
         self._fit_gaps(sp['gap'])
         self._fix_heights(sp['height'])
         self._load_runs()
@@ -176,6 +177,10 @@ class GlyphBank:
             i += n
         return out
 
+    def space(self) -> float:
+        """One word space, picked at random from the ones he actually left (mm at boxed-glyph size)."""
+        return float(self.rng.choice(self.spaces))
+
     def pair_gap(self, a: str, b: str, joined: bool = False) -> float:
         return (self._gap_joined if joined else self._gap)(a, b)
 
@@ -259,16 +264,15 @@ class GlyphBank:
     def text(self, text: str, x_height_mm: float | None = None, gap_mm: float | None = None, space_mm: float | None = None,
              jitter: float = 0.35, missing: str = '?', join: bool = True):
         """Compose a single line. Returns (strokes, width_mm, missing_chars); strokes are y-up, baseline y=0, x from 0.
-        gap_mm=None uses his measured pair gaps; a number forces one gap. join draws connecting strokes between lowercase
+        gap_mm=None uses his measured pair gaps, space_mm=None a random one of his word spaces; a number forces one value. join draws connecting strokes between lowercase
         letters at the rate he joins that pair. Unjoined neighbours are pushed apart to at least CLEAR_MM."""
         k = 1.0 if x_height_mm is None else x_height_mm / self.stats['x_height']
-        space = (space_mm if space_mm is not None else self.space_mm) * k
         done: list[np.ndarray] = []
         prev: list[np.ndarray] = []          # strokes of the previous glyph (a joined run keeps its merged stroke here)
         pc, edge, pending, miss = '', 0.0, 0.0, []
         for ch in self._split(text, join):
             if ch == ' ':
-                pending += space
+                pending += (space_mm if space_mm is not None else self.space()) * k
                 pc = ''
                 continue
             if ch not in self.g and ch not in self.runs:

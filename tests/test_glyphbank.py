@@ -114,6 +114,11 @@ for s in range(5):
     b, wb, _ = fresh(s).text('12/15 = (6, 11)', join=False)
     assert wa == wb and len(a) == len(b)
 
+#    word spaces vary, stay inside his measured range, and never let two words touch
+sp = np.array([fresh(s).space() for s in range(300)])
+assert sp.std() > 0.8 and 0.45 <= sp.min() and sp.max() < 9, (sp.std(), sp.min(), sp.max())
+assert len({round(fresh(s).text('a a', jitter=0)[1], 2) for s in range(10)}) > 5
+
 # 8. whole glyph-bank page -> G-code -> replay: same strokes, same places
 cfg = Config(seed=3)
 w = PageWriter(cfg)

@@ -33,6 +33,7 @@ Characters in bank: 88 (a-z, A-Z, 0-9, and `! " % ' ( ) * + , - . / : ; < = > ? 
 
 ## Composition
 - Gap for a pair: his median for it, pulled toward (left character effect + right character effect) when seen rarely or never. Joined and unjoined gaps are fitted separately. Unjoined neighbours are at least `CLEAR_MM` 0.45 apart.
+- Word spaces: each one is a random pick from the spaces he left in his lines (middle 96%, about 0.45-8.7 mm at boxed size, median 4.3), so some words bunch up. Never below `CLEAR_MM`.
 - Joins: lowercase only. A word is cut into his real joined pieces, longest first, each taken as often as he joins those letters. Pairs with no approved piece get a generated curve only if he joins them at least `JOIN_MIN_RATE` 0.5 of the time. Skipped if the left glyph has no stroke end at its right edge or the curve would exceed `JOIN_MAX_MM` 4.
 - Single letters: the boxed samples plus approved unjoined letters from his lines.
 - Heights: each variant is moved to the character's median height in his lines (seen at least twice; otherwise boxed height).
