@@ -23,10 +23,11 @@ Update this file at the end of every meaningful unit of work.
 
 ## Current
 - [x] BUILD.md phase 2 accepted by the owner by eye on 2026-12-25. Characters missing from the bank still raise an error (Q11).
-- [ ] BUILD.md phase 3: size, lean, wander, tilt and size variation tuned to his notebook lines (table in docs/HANDWRITING.md). Waiting for the owner to judge `out/compare_real_generated.png`, line pitch is 7.14 mm (D16).
+- [x] BUILD.md phase 3 accepted by the owner on 2026-12-25 from `out/compare_real_generated.png`. Size, lean, wander, tilt and size variation match his notebook lines (table in docs/HANDWRITING.md); line pitch 7.14 mm (D16).
+- [ ] BUILD.md phase 4: not started. Blocked on the owner: pen mount details (Q3), firmware version (Q1), homing (Q2).
 
 ## Next
-1. Owner judges phase 3. 2. Phase 4 printer bring-up (owner must run; see docs/HARDWARE.md). 3. Phases 5-6 deferred.
+1. Phase 4 printer bring-up (owner must run; see docs/HARDWARE.md). 2. Phases 5-6 deferred.
 
 ## Measured style (owner's handwriting, mm)
 x-height 3.51, cap 6.20, digit 5.38, ascender 5.11, descender -3.12, slant about -3 deg (near upright). Measured by `GlyphBank.stats` from isolated boxes.

@@ -29,12 +29,12 @@ Acceptance:
 - `tests/test_gcode.py` still passes; new test generates G-code from a glyph-bank page and `replay()` matches stroke count.
 - A full paragraph (page 4 text) renders without overlapping glyphs.
 
-## Phase 3: humanization tuned to his writing (CURRENT)
+## Phase 3: humanization tuned to his writing (DONE)
 Scope: set `Human` parameters from measured stats and word boxes: x-height, slant, baseline drift (measured from line boxes), tremor, per-glyph jitter, speed profile.
 Non-goals: new model.
 Acceptance: side-by-side preview (his real line box vs generated line) judged acceptable by the owner. Parameters in config.py have comments citing the measurement.
 
-## Phase 4: printer bring-up (owner runs; Claude prepares)
+## Phase 4: printer bring-up (owner runs; Claude prepares) (CURRENT)
 Scope: pen mount spec, safe header (no G28 if unsafe), job submission path, calibration run.
 Acceptance (all observed on the real machine, reported by the owner): pen-up/pen-down verified with `calibration_gcode`; `origin_marker_gcode` square lands where predicted; a one-line job ("3x + 7 = 22") is drawn legibly. Record results in docs/HARDWARE.md and clear the matching OPEN_QUESTIONS entries.
 Non-goals: feeder, camera.
