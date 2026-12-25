@@ -12,4 +12,3 @@ Ask the owner; never pick a default silently. When answered: move to DECISIONS.m
 | Q7 | Camera mount position/model and what "error" means (wrong letter, smudge, missing answer) | Phase 6 | Image diff vs render; handwriting recognizer |
 | Q9 | Can the owner allow huggingface.co in claude.ai Settings > Capabilities, or run text2ink locally? | optional neural upgrade (D4) | Allow host; local run; skip |
 | Q11 | Glyph backend: what to do with characters not in the bank (`& @ # $ { } \| ~ °`), and should `√` / `π` map to the `sqrt` / `pi` glyphs? Now: raises `ValueError` | Phase 2/5 | Keep the error; draw `?`; procedural glyphs; owner writes more samples |
-| Q12 | Line pitch on blank paper now that letters are smaller: D16's 9.5 mm was picked for 3.0 mm letters. At 2.46 mm, 24 of 24 test paragraphs had no contact at 7.14 mm | Phase 3 | Keep 9.5; 7.14 (his notebook spacing) |

@@ -47,7 +47,7 @@ class Human:
     backend: str = 'glyphbank'     # 'glyphbank' (owner's handwriting, extract/bank.json) | 'neural' (hwsynth)
     # Measured on the owner's notebook pages with extract/measure.py unless noted (docs/HANDWRITING.md, Phase 3 table).
     x_height_mm: float = 2.46      # his line writing is 0.70x the boxed letters: 0.70 * 3.51
-    line_pitch_mm: float = 9.5
+    line_pitch_mm: float = 7.14     # college ruling, what his notebook pages use (D16)
     tremor_mm: float = 0.05        # smooth positional noise, neural only: glyph-bank strokes already carry his own shake
     baseline_drift_mm: float = 0.30  # slow wander sd 0.16 mm in his lines
     drift_wavelength_mm: float = 140.0

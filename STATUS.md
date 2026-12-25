@@ -23,7 +23,7 @@ Update this file at the end of every meaningful unit of work.
 
 ## Current
 - [x] BUILD.md phase 2 accepted by the owner by eye on 2026-12-25. Characters missing from the bank still raise an error (Q11).
-- [ ] BUILD.md phase 3: size, lean, wander, tilt and size variation tuned to his notebook lines (table in docs/HANDWRITING.md). Waiting for the owner to judge `out/compare_real_generated.png` and pick the line pitch (Q12).
+- [ ] BUILD.md phase 3: size, lean, wander, tilt and size variation tuned to his notebook lines (table in docs/HANDWRITING.md). Waiting for the owner to judge `out/compare_real_generated.png`, line pitch is 7.14 mm (D16).
 
 ## Next
 1. Owner judges phase 3. 2. Phase 4 printer bring-up (owner must run; see docs/HARDWARE.md). 3. Phases 5-6 deferred.
