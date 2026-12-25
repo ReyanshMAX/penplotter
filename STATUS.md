@@ -1,4 +1,4 @@
-# STATUS (updated 2026-12-24)
+# STATUS (updated 2026-12-25)
 
 Update this file at the end of every meaningful unit of work.
 
@@ -16,6 +16,9 @@ Update this file at the end of every meaningful unit of work.
 - [x] Extraction fixes: strokes now continue through junctions (chains were walked from the wrong end; 605 -> 465 strokes in the bank) and through the loop crossing of g/y; "+" and "*" keep all arms; 4 bad samples dropped (`SKIP` in extract.py).
 - [x] `extract/spacing.py` -> `spacing.json`: his real pair gaps, word space, letter heights and join rates from pages 3/4 (695 of 766 characters aligned). `GlyphBank.text` uses all four and draws connecting strokes.
 
+- [x] Two notebook pages (40 lines, college ruled) added: `extract/lined.py` straightens the page, removes the ruling, traces the ink. Ruling measured 7.14 mm, so the scale is right. 2168 of 2395 characters aligned across all lines.
+- [x] Pieces cut from his lines (`runs.json`), picked by eye by Claude (`runs_ok.json`): 124 joined pieces ("the", "and", "er") and 150 extra single letters. `GlyphBank.text` uses real joined pieces first. Paragraph lines that touch are redrawn: 0 of 120 test paragraphs touch.
+
 ## Current
 - [ ] BUILD.md phase 2, remaining. Not accepted yet:
   - owner's eye check of `out/glyphbank_*.png`
@@ -28,8 +31,9 @@ Update this file at the end of every meaningful unit of work.
 x-height 3.51, cap 6.20, digit 5.38, ascender 5.11, descender -3.12, slant about -3 deg (near upright). Measured by `GlyphBank.stats` from isolated boxes.
 
 ## Known problems
-- Connecting strokes are generated curves between his letters. Which pairs join, and how often, is measured; the shape of the join is not his ink. Pairs he never wrote use an estimate from the two letters.
-- Some rare joins hurt legibility (an o-n join can read "ane").
+- Joined pieces are real ink where he has an approved sample. Other pairs get a generated curve only if he joins them at least half the time.
+- His own letter shapes can be ambiguous (w like u, open a like c, u like n), and the output copies that.
+- Capitals, digits and symbols still have only the 3 boxed samples each.
 - Stroke order/direction is chosen for short travel within a glyph, not the owner's real order.
 - Skeleton junction merging can add small spurs/double lines (seen in R, k).
 - Neural backend: digits unreliable (2026 -> 20260). OCR gate unusable (PP-OCR 0.3-0.6 on clean cursive).

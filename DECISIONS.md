@@ -16,6 +16,7 @@
 | D12 | Docs location | Specs live in this repo | Google Drive | Handoff to Claude Code needs files in the repo | 2026-12-23 | settled |
 | D13 | "+" glyph (was Q8) | Keep the owner's, re-extract `+` and `*` with spur threshold 0.7 mm | Procedural plus | His ink is a normal plus; the 1.1 mm threshold deleted its ~1.0 mm arms | 2026-12-24 | settled |
 | D14 | Letter spacing (was Q5) | Pair gaps measured on page 3/4 lines | Whole-word samples; one tuned gap | Works for any text | 2026-12-24 | settled |
-| D15 | Connected letters | Join lowercase pairs at his measured rate, with a generated connecting curve | No joins | Owner asked for joins; cutting real joined pairs out of the lines was not tried | 2026-12-24 | settled |
+| D15 | Connected letters | Real joined pieces cut from his lines, at his measured join rate; generated curve only for pairs without a sample that he joins at least 50% of the time | No joins; generated curves for every pair | Owner asked for joins and sent notebook pages; generated joins on rarely joined pairs misread ("Fakse") | 2026-12-25 | settled |
 | D16 | Line pitch (was Q12) | 9.5 mm | 8 mm; 9 mm; smaller letters | Tails touched the next line in 24 of 120 paragraph renders at 8 mm, 2 at 9, 0 at 9.5 | 2026-12-24 | settled |
 | D17 | Letter heights (was Q13) | From page 3/4 lines | As written in the boxes; snap to baseline | Boxed "x" floats 1.2-1.4 mm, in his lines it sits on the line | 2026-12-24 | settled |
+| D18 | Which cut pieces are used | Only ids listed in `extract/runs_ok.json`, approved by eye | Automatic by fit score | A wrong cut would write a wrong letter; good scores still included bad cuts | 2026-12-25 | settled |

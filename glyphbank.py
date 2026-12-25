@@ -20,9 +20,12 @@ CAPS = 'ABCDEFGHIJKLMNOPRSTUVWXYZ'
 DIGITS = '0123456789'
 
 DEFAULT_SPACING = os.path.join(HERE, 'extract', 'spacing.json')
+DEFAULT_RUNS = os.path.join(HERE, 'extract', 'runs.json')           # pieces cut from his lines, all candidates
+DEFAULT_RUNS_OK = os.path.join(HERE, 'extract', 'runs_ok.json')     # {id: letters} approved by eye; only these are used
 
 # Composition constants, mm at boxed-glyph size (multiplied by the same scale as the glyphs).
 CLEAR_MM = 0.45          # least ink-to-ink distance between neighbours that are not joined
+JOIN_MIN_RATE = 0.5      # a connecting curve is generated only for pairs he joins at least this often
 JOIN_MAX_MM = 4.0        # longest connecting stroke; a pair needing more stays unjoined
 MIN_OBS = 2              # characters seen fewer times than this in the line boxes keep their boxed height
 
@@ -52,6 +55,7 @@ class GlyphBank:
         self.space_mm = float(np.median(sp['space']))
         self._fit_gaps(sp['gap'])
         self._fix_heights(sp['height'])
+        self._load_runs()
 
     # ---- measurement -------------------------------------------------
     def _heights(self, chars, which='top'):
@@ -142,6 +146,36 @@ class GlyphBank:
                 now = lo[1] if on_line else 0.5 * (lo[1] + hi[1])
                 self.g[ch][i] = [s + np.array([0.0, float(np.median(h)) - now]) for s in st]
 
+    def _load_runs(self):
+        """Approved pieces cut from his lines: single letters become extra variants, joined ones go to self.runs."""
+        ok = json.load(open(DEFAULT_RUNS_OK))
+        self.runs: dict[str, list[list[np.ndarray]]] = {}
+        found = set()
+        for letters, pieces in json.load(open(DEFAULT_RUNS)).items():
+            for p in pieces:
+                if ok.get(p['id']) == letters:
+                    found.add(p['id'])
+                    st = [np.asarray(s, float) for s in p['strokes']]
+                    (self.g if len(letters) == 1 else self.runs).setdefault(letters, []).append(st)
+        if len(found) != len(ok):
+            raise ValueError(f'runs_ok.json does not match runs.json: {sorted(set(ok) - found)[:5]} ... re-approve the pieces')
+        self._max_run = max(map(len, self.runs), default=1)
+        self._run_pairs = {k for k in self.runs if len(k) == 2}
+
+    def _split(self, word: str, join: bool) -> list[str]:
+        """Cut text into pieces: a real joined piece where he has one, taken as often as he joins those letters."""
+        out, i = [], 0
+        while i < len(word):
+            n = 1
+            for m in range(self._max_run if join else 1, 1, -1):
+                w = word[i:i + m]
+                if len(w) == m and w in self.runs and self.rng.random() < min(self.join_rate(a, b) for a, b in zip(w, w[1:])):
+                    n = m
+                    break
+            out.append(word[i:i + n])
+            i += n
+        return out
+
     def pair_gap(self, a: str, b: str, joined: bool = False) -> float:
         return (self._gap_joined if joined else self._gap)(a, b)
 
@@ -153,8 +187,9 @@ class GlyphBank:
         return ch in self.g
 
     def glyph(self, ch: str, x_height_mm: float | None = None, jitter: float = 0.0):
-        """One random variant, scaled so the user's own x-height maps to x_height_mm (None = native size)."""
-        st = self.g[ch][int(self.rng.integers(len(self.g[ch])))]
+        """One random variant of a character or joined piece, scaled so the user's own x-height maps to x_height_mm (None = native size)."""
+        pool = self.g[ch] if len(ch) == 1 or ch in self.g else self.runs[ch]
+        st = pool[int(self.rng.integers(len(pool)))]
         k = 1.0 if x_height_mm is None else x_height_mm / self.stats['x_height']
         out = [s * k for s in st]
         if jitter > 0:
@@ -231,12 +266,12 @@ class GlyphBank:
         done: list[np.ndarray] = []
         prev: list[np.ndarray] = []          # strokes of the previous glyph (a joined run keeps its merged stroke here)
         pc, edge, pending, miss = '', 0.0, 0.0, []
-        for ch in text:
+        for ch in self._split(text, join):
             if ch == ' ':
                 pending += space
                 pc = ''
                 continue
-            if ch not in self.g:
+            if ch not in self.g and ch not in self.runs:
                 miss.append(ch)
                 if missing not in self.g:
                     continue
@@ -247,7 +282,7 @@ class GlyphBank:
             tree = cKDTree(np.vstack(prev)) if pc else None
 
             def place(joined: bool):
-                g = 0.0 if not pc else (gap_mm if gap_mm is not None else self.pair_gap(pc, ch, joined)) * k
+                g = 0.0 if not pc else (gap_mm if gap_mm is not None else self.pair_gap(pc, ch[0], joined)) * k
                 out = [s + np.array([edge + pending + g - lo, dy]) for s in gl]
                 pts = np.vstack(out)
                 for step in range(200 if pc else 0):
@@ -255,9 +290,10 @@ class GlyphBank:
                         return [s + np.array([0.1 * k * step, 0.0]) for s in out]
                 return out
 
-            rate = self.join_rate(pc, ch) if pc else 0.0
+            # generated join only for pairs with no real joined sample (those were already offered in _split)
+            rate = self.join_rate(pc, ch[0]) if pc and pc + ch[0] not in self._run_pairs else 0.0
             con = None
-            if rate > 0 and self.rng.random() < rate and join:
+            if rate >= JOIN_MIN_RATE and self.rng.random() < rate and join:
                 tied = place(True)
                 con = self._connect(prev, tied, k)
             gl = tied if con else place(False)
@@ -268,7 +304,7 @@ class GlyphBank:
             else:
                 done += prev
                 prev = gl
-            pc, pending = ch, 0.0
+            pc, pending = ch[-1], 0.0
         done += prev
         if done:                             # a descender tail can reach left of the first glyph's edge
             x0 = _bbox(done)[0][0]

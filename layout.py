@@ -13,10 +13,11 @@ from __future__ import annotations
 import re
 
 import numpy as np
+from scipy.spatial import cKDTree
 
 from config import Config
 from glyphbank import GlyphBank
-from humanize import baseline_warp, tremor
+from humanize import baseline_warp, resample, tremor
 from hwsynth import CHAR_TO_IDX, HandwritingModel
 from strokes import prepare_line_aligned
 
@@ -172,6 +173,8 @@ class PageWriter:
         return strokes, max(cursor - 0.9 * x_h, 0.0)
 
     CHUNK = 26
+    LINE_TRIES = 12
+    LINE_CLEAR_MM = 0.4       # least ink distance between paragraph lines (glyph backend)
 
     def _chunk(self, mt: str, marks: list[tuple[int, str, float]], x_h: float) -> tuple[list[np.ndarray], float]:
         h = self.cfg.human
@@ -299,18 +302,33 @@ class PageWriter:
         h = self.cfg.human
         sep = self.bank.space_mm * h.x_height_mm / self.bank.stats['x_height']     # what bank.text puts between words
         lines: list[tuple[list[np.ndarray], float]] = []
+        words: list[list[str]] = []
         for word in text.split():
             st, w = self._bank_line(word, h.x_height_mm)
             if w * 0.8 > width:
                 raise ValueError(f'word too wide for paragraph ({w:.0f} mm > {width:.0f} mm): {word!r}')
             if lines and lines[-1][1] + sep + w <= width:
                 cur, cw = lines[-1]
+                words[-1].append(word)
                 lines[-1] = (cur + [s + np.array([cw + sep, 0.0]) for s in st], cw + sep + w)
             else:
                 lines.append((st, w))
+                words.append([word])
+        above = None
         for i, (st, w) in enumerate(lines):
-            sc = min(1.0 + self.rng.normal(0, h.scale_jitter), width / w if w > 0 else 1.0)
-            self._out += self._place(st, x, y + i * pitch, scale=sc)
+            best = None
+            for _ in range(self.LINE_TRIES):                  # a tail hits the line above: redraw this line
+                sc = min(1.0 + self.rng.normal(0, h.scale_jitter), width / w if w > 0 else 1.0)
+                placed = self._place(st, x, y + i * pitch, scale=sc)
+                pts = np.vstack([resample(s, 0.2) for s in placed])
+                gap = np.inf if above is None else float(above.query(pts)[0].min())
+                if best is None or gap > best[0]:
+                    best = (gap, placed, pts)
+                if gap >= self.LINE_CLEAR_MM:
+                    break
+                st, w = self._bank_line(' '.join(words[i]), h.x_height_mm)
+            self._out += best[1]
+            above = cKDTree(best[2])
         return y + (len(lines) - 1) * pitch
 
     def strokes(self) -> list[np.ndarray]:

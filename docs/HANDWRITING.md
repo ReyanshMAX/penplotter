@@ -16,8 +16,10 @@ Data flow:
 2. `extract/photos/p1..p4.jpg` = owner's photos (page order 1..4).
 3. `extract/rectify.py`: EXIF-transpose, find 4 black squares, homography -> `photos/rect{n}.png` at 10 px/mm (2159x2794). Gitignored; regenerate.
 4. `extract/extract.py`: local background normalise + threshold (light-grey guides drop out) -> per-box mask -> connected components -> skeletonize (scikit-image) -> branch graph (skan) -> prune spurs < 1.1 mm -> join branches by straightest continuation (turn sharper than ~70 deg splits); a crossing that skeletonizes to two junctions with a bridge under 1.2 mm (g/y loops) is passed straight through -> Savitzky-Golay smooth, resample 0.15 mm -> mm coordinates, x from box left, y above printed baseline. Output `extract/bank.json`: `{glyphs: {char: [variant]}, lines: [record]}`; record = `{page, target, rep, kind, box, baselines, strokes}`.
-5. `extract/spacing.py` -> `extract/spacing.json` `{gap: {pair: [[mm, joined]]}, space: [mm], height: {char: [mm]}}`. Aligns the known text of each page 3/4 line to its ink by sliding the boxed glyphs along it (dynamic programming). Lengths are divided by the line's own scale (~0.7: he writes smaller in lines than in the boxes). Paragraph line breaks are typed in from the photo. Run after extract.py.
-6. `glyphbank.GlyphBank(path=DEFAULT_BANK, rng=None, spacing=DEFAULT_SPACING)`:
+5. `extract/lined.py`: `photos/lined{1,2}.webp` (notebook pages, cropped to the sheet) -> `lined.json`. Page edges give the perspective, the ruling the baselines. Ink is separated from ruling by brightness of the brightest colour channel (ink ~0.28 of paper, ruling ~0.65). What he actually wrote is typed into `PAGES`, with scribbles listed in `erase`.
+   New page: add the photo, its text and any scribbles to `PAGES`, run lined.py and spacing.py, look at the new pieces in `runs.json`, add good ids to `runs_ok.json`.
+6. `extract/spacing.py` -> `extract/spacing.json` `{gap: {pair: [[mm, joined]]}, space: [mm], height: {char: [mm]}}`. Aligns the known text of each page 3/4 and notebook line to its ink by sliding the boxed glyphs along it (dynamic programming). Lengths are divided by the line's own scale (~0.7: he writes smaller in lines than in the boxes). Paragraph line breaks are typed in from the photo. Run after extract.py and lined.py. Also writes `runs.json` `{letters: [{id, fit, strokes}]}`: every stretch he wrote as one connected piece. Ids are `line:letter` and change if lines are added before others; GlyphBank raises an error if `runs_ok.json` no longer matches.
+7. `glyphbank.GlyphBank(path=DEFAULT_BANK, rng=None, spacing=DEFAULT_SPACING)`:
 ```python
 .g: dict[str, list[list[np.ndarray]]]      # variants, left edge at x=0, baseline y=0, y up
 .lines: list[dict]
@@ -31,7 +33,8 @@ Characters in bank: 88 (a-z, A-Z, 0-9, and `! " % ' ( ) * + , - . / : ; < = > ? 
 
 ## Composition
 - Gap for a pair: his median for it, pulled toward (left character effect + right character effect) when seen rarely or never. Joined and unjoined gaps are fitted separately. Unjoined neighbours are at least `CLEAR_MM` 0.45 apart.
-- Joins: lowercase pairs only, drawn at his measured rate for the pair, as one pen stroke with a smooth connecting curve. The curve is generated, not his ink. Skipped if the left glyph has no stroke end at its right edge or the curve would exceed `JOIN_MAX_MM` 4.
+- Joins: lowercase only. A word is cut into his real joined pieces, longest first, each taken as often as he joins those letters. Pairs with no approved piece get a generated curve only if he joins them at least `JOIN_MIN_RATE` 0.5 of the time. Skipped if the left glyph has no stroke end at its right edge or the curve would exceed `JOIN_MAX_MM` 4.
+- Single letters: the boxed samples plus approved unjoined letters from his lines.
 - Heights: each variant is moved to the character's median height in his lines (seen at least twice; otherwise boxed height).
 - `GAP`/`JOIN` constants above are choices, not measurements.
 

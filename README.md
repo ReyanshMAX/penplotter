@@ -50,7 +50,8 @@ Page space: mm, origin top-left of sheet, y down. Machine mapping: `paper_x0/y0`
     extract/photos/p1..p4.jpg     -> your photos of the filled pages (originals)
     python3 -I extract/rectify.py -> photos/rect*.png (gitignored, regenerated)
     python3 -I extract/extract.py -> extract/bank.json (single-line pen paths in mm)
-    python3 -I extract/spacing.py -> extract/spacing.json (his gaps, joins, heights)
+    python3 -I extract/lined.py   -> extract/lined.json (notebook pages)
+    python3 -I extract/spacing.py -> extract/spacing.json (his gaps, joins, heights), runs.json (joined pieces)
     glyphbank.py                  -> GlyphBank: style stats + text composition
 
 Run scripts from their own directory; `python3 -I` ignores the cwd, so add the repo root to `sys.path` in ad-hoc snippets.

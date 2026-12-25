@@ -65,6 +65,7 @@ def main():
     finish(fig, ax, 'glyphbank_page4.png')
 
     w = PageWriter(Config())
+    w.bank.g = {c: v[:3] for c, v in w.bank.g.items()}      # the boxed samples; pieces cut from lines are in the other previews
     chars = [c for c in w.bank.g if not c.isalpha() or not c.isascii() or len(c) > 1]
     chars += sorted({c for t in items for c in t if c.isalpha()})
     k = w.cfg.human.x_height_mm / w.bank.stats['x_height']

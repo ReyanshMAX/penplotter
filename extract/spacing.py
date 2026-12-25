@@ -1,14 +1,15 @@
-"""Real letter spacing and letter heights from the owner's page 3/4 writing. bank.json -> spacing.json.
+"""Real letter spacing, heights and joined pieces from the owner's lines. bank.json + lined.json -> spacing.json, runs.json.
 
     python3 -I spacing.py
 
-For every line box the known text is aligned to the ink: his own isolated glyphs (bank.json) are slid along the line and
+For every line (page 3/4 boxes and the notebook pages) the known text is aligned to the ink: his own isolated glyphs (bank.json) are slid along the line and
 the cheapest left-to-right placement is found by dynamic programming. Cost, in mm of pen line: glyph line that has no
 ink under it + ink no glyph accounts for. Each accepted placement gives
   gap    = left edge of a glyph - right edge of the previous one (bounding boxes, what GlyphBank.text uses)
   joined = both letters are one connected piece of ink
   height = glyph bottom (middle for descenders and symbols) above the line he actually wrote on (robust straight fit per
            line, not the printed line)
+  run    = a stretch of letters written as one connected piece ("the", "er", also single unjoined letters), with its ink
 All lengths are divided by the line's own scale, so they are in the units of the boxed glyphs.
 """
 from __future__ import annotations
@@ -27,7 +28,7 @@ from scipy.spatial import cKDTree
 HERE = os.path.dirname(os.path.abspath(__file__))
 D = 0.2                               # grid, mm
 YLO, YHI = -9.0, 13.0
-DY = np.arange(-3.0, 3.01, D)
+DY = np.arange(-3.0, 3.01, 0.3)
 SCALES = (0.6, 0.65, 0.7, 0.75, 0.85, 1.0)    # he writes ~0.7x smaller in lines than in the single-letter boxes
 TAU = 0.8                             # mm; a glyph point this far from ink counts as fully missed
 FIT_OK = 0.35                         # accept a glyph if its mean miss (0..1) is below this
@@ -46,7 +47,7 @@ PARA_LINES = ['To find the slope of a line, pick two points and divide',
 def _pts(strokes, step=0.3):
     """Points every ~step mm and the pen-line length each stands for."""
     P, W = [], []
-    for s in strokes:
+    for s in strokes:                                         # (float32 below only to halve the lookup time)
         s = np.asarray(s, float)
         d = np.r_[0, np.cumsum(np.linalg.norm(np.diff(s, axis=0), axis=1))]
         n = max(1, int(round(d[-1] / step)))
@@ -66,7 +67,7 @@ def align(job):
     ix = ((ink[:, 0] - x0) / D).astype(int)
     grid = np.ones((nx, ny), bool)
     grid[ix, np.clip(((ink[:, 1] - YLO) / D).astype(int), 0, ny - 1)] = False
-    miss = np.minimum(distance_transform_edt(grid) * D / TAU, 1.0)
+    miss = np.minimum(distance_transform_edt(grid) * D / TAU, 1.0).astype(np.float32)
     cum = np.r_[0, np.cumsum(np.bincount(ix, iw, nx))]        # ink length left of column i
 
     cand = {}
@@ -149,6 +150,39 @@ def joined(ink: np.ndarray, a, b) -> bool:
     return bool(len(L) and len(Rr) and np.bincount(L).argmax() == np.bincount(Rr).argmax())
 
 
+def leftover(q: np.ndarray, run: str) -> bool:
+    """Bit of ruling or a speck: flat or point-like ink right at the line, in a run without low punctuation."""
+    return not set(run) & set('.,;:?!_') and np.ptp(q[:, 1]) < 0.5 and abs(np.median(q[:, 1])) < 1.0 and np.ptp(q[:, 0]) < 6
+
+
+def cut_runs(strokes, ink, res):
+    """-> [(index of first letter, letters, strokes, worst letter miss)] for every maximal joined stretch whose letters all fit and whose ink
+    is cleanly its own: no stroke may straddle the edge to a neighbour."""
+    groups, cur = [], [0]
+    for i in range(1, len(res)):
+        if not res[i][1] and joined(ink, res[i - 1], res[i]):
+            cur.append(i)
+        else:
+            groups.append(cur); cur = [i]
+    groups.append(cur)
+    edges = [(res[g[0]][2], res[g[-1]][3]) for g in groups]
+    own = [[] for _ in groups]
+    bad = [False] * len(groups)
+    for s in strokes:                                         # give each stroke to the group its points overlap most
+        inside = [float(((s[:, 0] >= a - 0.15) & (s[:, 0] <= b + 0.15)).mean()) for a, b in edges]
+        k = int(np.argmax(inside))
+        own[k].append(s)
+        L = np.linalg.norm(np.diff(s, axis=0), axis=1).sum() if len(s) > 1 else 0.0
+        if (1 - inside[k]) * L > 0.8:                         # over 0.8 mm of it lies outside: unclear cut
+            bad[k] = True
+    out = []
+    for g, (a, b), st, no in zip(groups, edges, own, bad):
+        fit = max(res[i][6] for i in g)
+        if not no and st and fit < FIT_OK:
+            out.append((g[0], ''.join(res[i][0] for i in g), st, fit))
+    return out
+
+
 def line_jobs(bank):
     G = {c: [v['strokes'] for v in V] for c, V in bank['glyphs'].items()}
     jobs = []
@@ -166,12 +200,13 @@ def line_jobs(bank):
 
 def main():
     bank = json.load(open(os.path.join(HERE, 'bank.json')))
+    bank['lines'] += json.load(open(os.path.join(HERE, 'lined.json')))
     jobs = line_jobs(bank)
     with ProcessPoolExecutor() as ex:
         rows = list(ex.map(align, jobs))
-    gaps, spaces, heights, scales = defaultdict(list), [], defaultdict(list), []
+    gaps, spaces, heights, scales, runs = defaultdict(list), [], defaultdict(list), [], defaultdict(list)
     n = ok = 0
-    for (text, st, _), res in zip(jobs, rows):
+    for li, ((text, st, _), res) in enumerate(zip(jobs, rows)):
         ink = _pts(st, 0.1)[0]
         good = [r for r in res if r[6] < FIT_OK]
         n += len(res); ok += len(good)
@@ -187,6 +222,13 @@ def main():
             off = np.median(B[:, 1] - sl * B[:, 0])
             for r in good:
                 heights[r[0]].append((r[5 if by_bottom(r[0]) else 4] - (sl * 0.5 * (r[2] + r[3]) + off)) / sc)
+            for at, run, strokes, fit in cut_runs(st, ink, res):
+                s_ = [np.stack([q[:, 0], q[:, 1] - sl * q[:, 0] - off], 1) / sc for q in strokes]
+                s_ = [q for q in s_ if not leftover(q, run)]
+                if not s_:
+                    continue
+                left = min(q[:, 0].min() for q in s_)
+                runs[run].append(dict(id=f'{li}:{at}', fit=round(fit, 3), strokes=[(q - [left, 0]).round(3).tolist() for q in s_]))
         for a, b in zip(res, res[1:]):
             if a[6] < FIT_OK and b[6] < FIT_OK:
                 g = (b[2] - a[3]) / sc
@@ -194,6 +236,7 @@ def main():
                     gaps[a[0] + b[0]].append((g, joined(ink, a, b)))
                 elif '  ' not in text and not text.startswith('because'):     # those prompts asked for wide spacing
                     spaces.append(g)
+    json.dump({k: sorted(v, key=lambda r: r['fit']) for k, v in sorted(runs.items())}, open(os.path.join(HERE, 'runs.json'), 'w'), ensure_ascii=False)
     allg = np.array([g for v in gaps.values() for g, _ in v])
     low = [j for k, v in gaps.items() if k.isalpha() and k.islower() for _, j in v]
     out = dict(gap={k: [[round(g, 2), int(j)] for g, j in v] for k, v in sorted(gaps.items())}, space=[round(x, 2) for x in spaces],
@@ -203,6 +246,9 @@ def main():
           f'IQR {np.percentile(allg, 25):.2f}..{np.percentile(allg, 75):.2f}; space median {np.median(spaces):.2f} (n={len(spaces)}); '
           f'line scale median {np.median(scales):.2f}; '
           f'lowercase pairs joined {np.mean(low):.0%} (n={len(low)})')
+    multi = {k: len(v) for k, v in runs.items() if len(k) > 1}
+    print(f'runs: {sum(map(len, runs.values()))} pieces, {len(multi)} different joined ones: '
+          + ' '.join(f'{k}:{n}' for k, n in sorted(multi.items(), key=lambda t: -t[1])[:40]))
     return jobs, rows
 
 

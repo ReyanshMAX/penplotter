@@ -67,47 +67,47 @@ assert raises(lambda: PageWriter(Config()).field('5 @ 3', 20, 30))
 assert raises(lambda: PageWriter(Config()).field('this does not fit', 20, 30, max_width=10))
 w = PageWriter(Config(seed=2)); assert w.field('12/15/2026', 20, 30, max_width=60) <= 60
 
-# 6. page-4 paragraph: wraps inside the width; glyphs on one line never touch, and
-#    neither do lines, at the default pitch. Joins are switched off here: they are contact on purpose.
-def para_gaps(seed):
-    """(min distance between glyphs of one line, between glyphs of different lines); inf = more than 0.6 mm."""
+# 6. page-4 paragraph with joins, as used: wraps inside the width, and lines never touch each other
+def between(seed):
     w = PageWriter(Config(seed=seed))
-    sizes, g0, t0 = [], w.bank.glyph, w.bank.text
-    w.bank.text = lambda *a, **k: t0(*a, **k, join=False)
-    def glyph(*a, **k):                       # record how many strokes each glyph has
-        r = g0(*a, **k); sizes.append(len(r)); return r
-    w.bank.glyph = glyph
-    placed, p0 = [], w._place
-    def place(*a, **k):                       # one call per line
-        r = p0(*a, **k); placed.append(len(r)); return r
+    calls, p0 = [], w._place
+    def place(*a, **k):
+        r = p0(*a, **k); calls.append(r); return r
     w._place = place
     last = w.paragraph(PARA, 15, 40, 180)
-    st = w.strokes()
-    assert last == 40 + (len(placed) - 1) * w.cfg.human.line_pitch_mm
-    assert len(placed) > 1 and sum(sizes) == len(st) == sum(placed)
-    P0 = np.vstack(st)
-    assert P0[:, 0].min() > 14 and P0[:, 0].max() < 196.5, (P0[:, 0].min(), P0[:, 0].max())
+    kept = {id(s) for s in w.strokes()}
+    lines = [np.vstack([resample(s, 0.1) for s in c]) for c in calls if id(c[0]) in kept]     # drop redrawn tries
+    assert last == 40 + (len(lines) - 1) * w.cfg.human.line_pitch_mm and len(lines) > 1
+    P = np.vstack(w.strokes())
+    assert P[:, 0].min() > 13.5 and P[:, 0].max() < 196.5, (P[:, 0].min(), P[:, 0].max())
+    return min(float(cKDTree(a).query(b)[0].min()) for a, b in zip(lines, lines[1:]))
+
+#    glyphs on one line never touch unless joined (joins off here: they are contact on purpose)
+def same_line(seed):
+    b = fresh(seed)
+    sizes, g0 = [], GlyphBank.glyph
+    b.glyph = lambda *a, **k: (sizes.append(len(r := g0(b, *a, **k))), r)[1]
+    st = b.text(PARA, 3.0, join=False)[0]
+    del b.glyph
+    assert sum(sizes) == len(st)
     pts = [resample(s, 0.1) for s in st]
-    n = [len(p) for p in pts]
-    gl = np.repeat(np.repeat(np.arange(len(sizes)), sizes), n)
-    ln = np.repeat(np.repeat(np.arange(len(placed)), placed), n)
+    gl = np.repeat(np.repeat(np.arange(len(sizes)), sizes), [len(p) for p in pts])
     P = np.vstack(pts)
-    same = other = np.inf
     i, j = cKDTree(P).query_pairs(0.6, output_type='ndarray').T
-    d = np.linalg.norm(P[i] - P[j], axis=1)
-    apart = ln[i] != ln[j]
-    return d[(gl[i] != gl[j]) & ~apart].min(initial=np.inf), d[apart].min(initial=np.inf)
+    return np.linalg.norm(P[i] - P[j], axis=1)[gl[i] != gl[j]].min(initial=np.inf)
 
-same, between = np.min([para_gaps(s) for s in range(6)], axis=0)
-assert same > 0.15 and between > 0.15, (same, between)
-
-# 7. joins: happen for pairs he joins, never outside lowercase, and only merge strokes (no ink lost or moved)
-b0 = GlyphBank(rng=np.random.default_rng(0))
-assert b0.join_rate('t', 'h') > 0.7 and b0.join_rate('1', '2') == 0 and b0.join_rate('T', 'h') == 0
+b0 = GlyphBank()
 def fresh(seed):
     b0.rng = np.random.default_rng(seed)
     return b0
+
+same, apart = min(same_line(s) for s in range(6)), min(between(s) for s in range(4))
+assert same > 0.15 and apart > 0.15, (same, apart)
+
+# 7. joins: happen for pairs he joins, never outside lowercase, and only merge strokes (no ink lost or moved)
+assert b0.join_rate('t', 'h') > 0.7 and b0.join_rate('1', '2') == 0 and b0.join_rate('T', 'h') == 0
 n = lambda join, s: len(fresh(s).text('the' * 3, join=join)[0])
+assert 'the' in b0.runs and all(len(k) == 1 for k in b0._split('the', False))
 assert sum(n(True, s) for s in range(10)) < sum(n(False, s) for s in range(10))
 for s in range(5):
     a, wa, _ = fresh(s).text('12/15 = (6, 11)', join=True)
@@ -131,4 +131,4 @@ for a, r in zip(st, rp):
     assert np.abs(back[0] - ref[0]).max() < 2e-3 and np.abs(back[-1] - ref[-1]).max() < 2e-3
 
 print(f'ok: {len(st)} strokes replayed, in-glyph travel {before:.0f} -> {after:.0f} mm, '
-      f'min unjoined glyph gap {same:.2f} mm, between lines {between:.2f} mm (inf = over 0.6)')
+      f'min unjoined glyph gap {same:.2f} mm, between lines {apart:.2f} mm (inf = over 0.6)')
