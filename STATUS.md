@@ -24,7 +24,7 @@ Update this file at the end of every meaningful unit of work.
 ## Current
 - [x] BUILD.md phase 2 accepted by the owner by eye on 2026-12-25. Characters missing from the bank still raise an error (Q11).
 - [x] BUILD.md phase 3 accepted by the owner on 2026-12-25 from `out/compare_real_generated.png`. Size, lean, wander, tilt and size variation match his notebook lines (table in docs/HANDWRITING.md); line pitch 7.14 mm (D16).
-- [ ] BUILD.md phase 4: not started. Blocked on the owner: pen mount details (Q3), firmware version (Q1), homing (Q2).
+- [ ] BUILD.md phase 4: not started. Firmware known (01.11.00.00), sending goes through Bambu Studio (D20). Blocked on the owner: a sliced sample `.gcode.3mf` (Q1), pen mount details (Q3), homing (Q2).
 
 ## Next
 1. Phase 4 printer bring-up (owner must run; see docs/HARDWARE.md). 2. Phases 5-6 deferred.
