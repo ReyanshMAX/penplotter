@@ -23,10 +23,10 @@ Update this file at the end of every meaningful unit of work.
 
 ## Current
 - [x] BUILD.md phase 2 accepted by the owner by eye on 2026-12-25. Characters missing from the bank still raise an error (Q11).
-- [ ] BUILD.md phase 3: not started. Open: letter size (3.0 mm now, about 2.5 in his lines), Q10 (pen).
+- [ ] BUILD.md phase 3: size, lean, wander, tilt and size variation tuned to his notebook lines (table in docs/HANDWRITING.md). Waiting for the owner to judge `out/compare_real_generated.png` and pick the line pitch (Q12).
 
 ## Next
-1. Phase 3 humanize tuned to measured stats. 2. Phase 4 printer bring-up (owner must run; see docs/HARDWARE.md). 3. Phases 5-6 deferred.
+1. Owner judges phase 3. 2. Phase 4 printer bring-up (owner must run; see docs/HARDWARE.md). 3. Phases 5-6 deferred.
 
 ## Measured style (owner's handwriting, mm)
 x-height 3.51, cap 6.20, digit 5.38, ascender 5.11, descender -3.12, slant about -3 deg (near upright). Measured by `GlyphBank.stats` from isolated boxes.
@@ -38,7 +38,7 @@ x-height 3.51, cap 6.20, digit 5.38, ascender 5.11, descender -3.12, slant about
 - Stroke order/direction is chosen for short travel within a glyph, not the owner's real order.
 - Skeleton junction merging can add small spurs/double lines (seen in R, k).
 - Neural backend: digits unreliable (2026 -> 20260). OCR gate unusable (PP-OCR 0.3-0.6 on clean cursive).
-- `config.Human.x_height_mm=3.0` is a neural-era value; the glyph backend scales to it, 85% of his boxed letters (3.5). But he writes ~0.7x smaller in lines than in the boxes, so real x-height in lines is about 2.5 mm and 3.0 is larger than that. Phase 3.
+- Pen speed profile is a model, not measured from him.
 
 ## UNVERIFIED hardware (never run on the P1S)
 Homing with pen (G28), raw G-code submission path, Z direction/contact height, paper origin + y_sign, M204 behavior, real print time. Details: docs/HARDWARE.md.

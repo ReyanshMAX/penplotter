@@ -20,3 +20,4 @@
 | D16 | Line pitch (was Q12) | 9.5 mm | 8 mm; 9 mm; smaller letters | Tails touched the next line in 24 of 120 paragraph renders at 8 mm, 2 at 9, 0 at 9.5 | 2026-12-24 | settled |
 | D17 | Letter heights (was Q13) | From page 3/4 lines | As written in the boxes; snap to baseline | Boxed "x" floats 1.2-1.4 mm, in his lines it sits on the line | 2026-12-24 | settled |
 | D18 | Which cut pieces are used | Only ids listed in `extract/runs_ok.json`, approved by eye | Automatic by fit score | A wrong cut would write a wrong letter; good scores still included bad cuts | 2026-12-25 | settled |
+| D19 | Letter size | His real line size, `x_height_mm` 2.46. Later the size follows the paper being written on (phase 5) | 3.0 mm | Owner's choice; height and width per character then match his notebook pages | 2026-12-25 | settled |

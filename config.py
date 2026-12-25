@@ -45,13 +45,16 @@ class Writing:
 @dataclass
 class Human:
     backend: str = 'glyphbank'     # 'glyphbank' (owner's handwriting, extract/bank.json) | 'neural' (hwsynth)
-    x_height_mm: float = 3.0
+    # Measured on the owner's notebook pages with extract/measure.py unless noted (docs/HANDWRITING.md, Phase 3 table).
+    x_height_mm: float = 2.46      # his line writing is 0.70x the boxed letters: 0.70 * 3.51
     line_pitch_mm: float = 9.5
-    tremor_mm: float = 0.05        # smooth positional noise amplitude
-    baseline_drift_mm: float = 0.25
+    tremor_mm: float = 0.05        # smooth positional noise, neural only: glyph-bank strokes already carry his own shake
+    baseline_drift_mm: float = 0.30  # slow wander sd 0.16 mm in his lines
     drift_wavelength_mm: float = 140.0
-    scale_jitter: float = 0.03     # per-line size variation (fraction)
-    slant_jitter_deg: float = 1.5
+    scale_jitter: float = 0.055    # per-line size variation (fraction); his letter height varies 0.23 mm between lines
+    slant_deg: float = 1.7         # extra lean, glyph bank only: his lines lean 7.5 deg, bank letters alone 5.8
+    slant_jitter_deg: float = 2.0  # his lean varies 2.5 deg between lines
+    tilt_jitter_deg: float = 0.24  # whole line running up or down, glyph bank only; his lines vary 0.27 deg
     pressure_mm: float = 0.0       # Z modulation during strokes; 0 until pen mount has spring travel
     # neural backend only:
     bias: float = 1.0              # model sampling bias: higher = neater

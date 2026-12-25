@@ -34,6 +34,7 @@ pip install --break-system-packages -r requirements.txt
 python3 -I tests/test_gcode.py                      # must print "ok: ..."
 python3 -I tests/test_glyphbank.py                  # must print "ok: ..."
 python3 -I preview_glyphbank.py                     # out/glyphbank_*.png, judged by eye
+python3 -I preview_compare.py                       # out/compare_real_generated.png, real lines vs generated
 python3 -I demo.py                                  # writes out/demo.gcode, out/demo_replay.png
 cd extract && python3 -I rectify.py && python3 -I extract.py && python3 -I lined.py && python3 -I spacing.py   # photos -> bank, lined, spacing, runs .json
 ```

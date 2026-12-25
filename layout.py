@@ -243,10 +243,19 @@ class PageWriter:
                slant_deg: float | None = None) -> list[np.ndarray]:
         h = self.cfg.human
         sl = self.rng.normal(0, h.slant_jitter_deg) if slant_deg is None else slant_deg
+        if self.bank is not None:
+            sl += h.slant_deg
         st = baseline_warp([s * scale for s in strokes_up], h.baseline_drift_mm, h.drift_wavelength_mm, self.rng, sl)
+        tilt, mid = 0.0, 0.0
+        if self.bank is not None and st:
+            tilt = np.tan(np.radians(self.rng.normal(0, h.tilt_jitter_deg)))
+            mid = 0.5 * max(s[:, 0].max() for s in st)       # turn about the middle of the line
         out = []
         for s in st:
-            s = tremor(s, h.tremor_mm, self.rng)
+            if self.bank is None:
+                s = tremor(s, h.tremor_mm, self.rng)
+            else:
+                s = s + np.stack([0 * s[:, 0], tilt * (s[:, 0] - mid)], axis=1)
             out.append(np.stack([x + s[:, 0], y - s[:, 1]], axis=1))     # flip y: page y is down
         return out
 

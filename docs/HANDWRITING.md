@@ -39,6 +39,19 @@ Characters in bank: 88 (a-z, A-Z, 0-9, and `! " % ' ( ) * + , - . / : ; < = > ? 
 - Heights: each variant is moved to the character's median height in his lines (seen at least twice; otherwise boxed height).
 - `GAP`/`JOIN` constants above are choices, not measurements.
 
+## Phase 3 match (extract/measure.py, 40 notebook lines, median; spread between lines in brackets)
+| | his lines | generated |
+|---|---|---|
+| height of x-height letters, mm | 2.61 (0.23) | 2.53 (0.26) |
+| width per character, mm | 3.01 (0.21) | 2.98 (0.21) |
+| lean, deg | 7.5 (2.5) | 6.9 (1.5) |
+| line running up/down, deg | -0.08 (0.27) | 0.08 (0.31) |
+| slow baseline wander, sd mm | 0.16 | 0.15 |
+| letter-to-letter height jitter, sd mm | 0.39 | 0.34 |
+
+Not measurable from photos: pen speed and shake. No tremor is added to bank strokes, they already carry his. The `slant_deg` in `GlyphBank.stats` (-2.9) comes from boxed 1, l, I only; his line writing leans right.
+His pen (unbranded tip size) draws a line about 0.3 mm wide in the photos; estimate, photo resolution is 0.16 mm/px.
+
 ## Known gaps (see STATUS.md)
 Stroke order minimises travel per glyph; it is not his real order. Small junction kinks remain. Open: Q11.
 

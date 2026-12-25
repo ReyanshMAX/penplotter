@@ -27,7 +27,7 @@ def still(seed=0):
     """No randomness except which variant is picked."""
     c = Config(seed=seed)
     h = c.human
-    h.tremor_mm = h.baseline_drift_mm = h.scale_jitter = h.slant_jitter_deg = 0.0
+    h.tremor_mm = h.baseline_drift_mm = h.scale_jitter = h.slant_jitter_deg = h.tilt_jitter_deg = h.slant_deg = 0.0
     return c
 
 
@@ -51,7 +51,7 @@ for variants in bank.g.values():
 assert after < before, (before, after)
 
 # 3. y-up -> page y-down: caps sit above the baseline (smaller page y), descenders go below it
-for text, ok in (('T', lambda y: y.min() < -4 and y.max() < 1), ('p', lambda y: y.min() < -0.5 and y.max() > 2)):
+for text, ok in (('T', lambda y: y.min() < -3.2 and y.max() < 1), ('p', lambda y: y.min() < -0.4 and y.max() > 1.6)):
     w = PageWriter(still()); w.field(text, 20, 100)
     y = np.vstack(w.strokes())[:, 1] - 100
     assert ok(y), (text, y.min(), y.max())

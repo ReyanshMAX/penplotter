@@ -40,6 +40,7 @@ Acceptance (all observed on the real machine, reported by the owner): pen-up/pen
 Non-goals: feeder, camera.
 
 ## Phase 5: worksheet fields (deferred)
+Letter size and line pitch must follow the target: worksheet field height or lined-paper ruling (D19). Known from his notebook: 2.46 mm size setting on 7.14 mm ruling, sitting 0.46 mm above the line.
 PDF worksheet -> field boxes (page mm) -> LLM answers -> `PageWriter.field` per box. Needs OPEN_QUESTIONS Q6.
 
 ## Phase 6: feeder + camera (deferred)
