@@ -22,12 +22,11 @@ Update this file at the end of every meaningful unit of work.
 - [x] Word spacing varies: every space is drawn from his 393 measured ones.
 
 ## Current
-- [ ] BUILD.md phase 2, remaining. Not accepted yet:
-  - owner's eye check of `out/glyphbank_*.png`
-  - missing-character policy (Q11)
+- [x] BUILD.md phase 2 accepted by the owner by eye on 2026-12-25. Characters missing from the bank still raise an error (Q11).
+- [ ] BUILD.md phase 3: not started. Open: letter size (3.0 mm now, about 2.5 in his lines), Q10 (pen).
 
 ## Next
-1. Phase 2 (BUILD.md). 2. Phase 3 humanize tuned to measured stats. 3. Phase 4 printer bring-up (owner must run; see docs/HARDWARE.md). 4. Phases 5-6 deferred.
+1. Phase 3 humanize tuned to measured stats. 2. Phase 4 printer bring-up (owner must run; see docs/HARDWARE.md). 3. Phases 5-6 deferred.
 
 ## Measured style (owner's handwriting, mm)
 x-height 3.51, cap 6.20, digit 5.38, ascender 5.11, descender -3.12, slant about -3 deg (near upright). Measured by `GlyphBank.stats` from isolated boxes.
